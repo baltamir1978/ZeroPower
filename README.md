@@ -1,4 +1,10 @@
-# ZeroPower
+<p align="center"><img src="store/icon.png" width="96" alt="Icono de ZeroPower"></p>
+
+<h1 align="center">ZeroPower</h1>
+
+<p align="center"><b>Ahorro de batería y ajustes de energía para el M5Stack Cardputer Zero</b><br>En el lanzador del aparato se llama <b>Power</b>.</p>
+
+<p align="center"><img alt="versión: 0.1.7" src="https://img.shields.io/badge/versi%C3%B3n-0.1.7-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
 
 Ahorro de batería y ajustes de energía para el [M5Stack Cardputer Zero](https://docs.m5stack.com/)
 (Raspberry Pi CM0, 512 MB, pantalla de 320×170, Debian 13). En el lanzador se llama **Power**.
@@ -9,6 +15,13 @@ chip Ethernet USB interno, el escritorio para una pantalla HDMI, el Bluetooth, s
 red) y en el lanzador, que sigue funcionando y con el audio abierto aunque la pantalla esté
 apagada. ZeroPower deja apagar cada cosa **para siempre** desde una pantalla, ver al momento
 cuánto consume el aparato y **deshacerlo** todo igual de fácil.
+
+<p align="center">
+  <img src="screenshot/home.png" alt="Menú principal de Power" width="320">
+  <img src="screenshot/battery.png" alt="Consumo y batería en directo" width="320">
+  <img src="screenshot/hardware.png" alt="Ajustes de hardware" width="320">
+  <img src="screenshot/saving.png" alt="Ahorro con la pantalla apagada" width="320">
+</p>
 
 ## Qué hace
 
@@ -139,7 +152,7 @@ mientras estaban abiertas (arreglado en esta y en las demás apps de este autor)
 
 ## Instalar
 
-En el aparato, desde la tienda del Cardputer Zero, o con el `.deb`:
+La forma más fácil es la **tienda de apps** del propio Cardputer Zero. También se puede bajar el `.deb` de la última versión de **[Releases](../../releases/latest)** e instalarlo:
 
 ```sh
 sudo apt install ./ZeroPower_<versión>_rev1_arm64.deb
