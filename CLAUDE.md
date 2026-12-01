@@ -131,6 +131,15 @@ hub `1d6b`).
 
 ## Estado
 
+- **0.1.8 (1-dic-2026): reiniciar y apagar desde Ajustes con el escritorio HDMI apagado.** detonation abrió el issue
+  [#4](https://github.com/baltamir1978/ZeroPower/issues/4): con ZeroPower instalada, Ajustes → Sistema → Reiniciar no hace
+  nada (por consola sí). El lanzador reinicia con `systemctl reboot -i` (`cp0_lvgl_process.cpp`), y logind, como
+  NetworkManager en la 0.1.7, sólo lo deja sin contraseña a una sesión activa: sin LightDM no hay ninguna. La regla de
+  polkit (mismo fichero, `50-zeropower-network.rules`, para que `restore` y las versiones viejas la encuentren) da ahora
+  también `org.freedesktop.login1.reboot`/`power-off` (con `-multiple-sessions` e `-ignore-inhibit`, por el `-i`) al
+  usuario del aparato; el `postinst` (`sync`) la reescribe al actualizar si el escritorio ya estaba apagado. Es la causa
+  más probable, no comprobada: cpzero no contestaba y en él no sale (autologin en tty1). Se le pregunta al del issue si
+  tenía el escritorio apagado. `.deb` en `~/Documentos/Software` y release; **tienda: pendiente de que Bruno diga**.
 - **0.1.7 (28-nov-2026): cambiar de wifi con el escritorio HDMI apagado.** yunbudong11114 contó en la
   discusión #65 (y en [launcher#288](https://github.com/CardputerZero/launcher/issues/288)) que con *HDMI
   desktop* apagado el lanzador no puede pasar a otra wifi guardada («Not authorized to control

@@ -4,7 +4,7 @@
 
 <p align="center"><b>Ahorro de batería y ajustes de energía para el M5Stack Cardputer Zero</b><br>En el lanzador del aparato se llama <b>Power</b>.</p>
 
-<p align="center"><img alt="versión: 0.1.7" src="https://img.shields.io/badge/versi%C3%B3n-0.1.7-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
+<p align="center"><img alt="versión: 0.1.8" src="https://img.shields.io/badge/versi%C3%B3n-0.1.8-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
 
 Ahorro de batería y ajustes de energía para el [M5Stack Cardputer Zero](https://docs.m5stack.com/)
 (Raspberry Pi CM0, 512 MB, pantalla de 320×170, Debian 13). En el lanzador se llama **Power**.
@@ -38,8 +38,9 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   - **HDMI desktop**: el escritorio para una pantalla HDMI (`lightdm`); apagado libera RAM y
     CPU. El lanzador no depende de él. Mientras está apagado, ZeroPower deja una regla de
     polkit (`/etc/polkit-1/rules.d/50-zeropower-network.rules`) para que el lanzador pueda
-    seguir cambiando de wifi: sin el escritorio no hay sesión activa y NetworkManager le
-    pediría una autenticación que no puede dar. Se quita al encenderlo o al desinstalar.
+    seguir cambiando de wifi y reiniciar o apagar desde Ajustes: sin el escritorio no hay sesión
+    activa y NetworkManager y logind le pedirían una autenticación que no puede dar. Se quita al
+    encenderlo o al desinstalar.
   - **Desk Mode unplug** (sólo con [Desk Mode](https://github.com/InstantComet/cz-desk-mode)):
     cierra su escritorio HDMI cuando el HDMI lleva 1, 5, 15 o 30 minutos desconectado (~55 MB
     de RAM). Lo que no se haya guardado en él se pierde: por defecto, *Keep desktop*.

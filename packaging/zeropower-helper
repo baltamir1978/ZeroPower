@@ -27,8 +27,10 @@ ETH_PRODUCT=9900
 LED_RULE=/etc/udev/rules.d/70-zeropower-leds.rules
 # Con el escritorio HDMI apagado no queda ninguna sesión activa en el aparato y polkit trata
 # al lanzador (servicio de usuario, fuera de toda sesión) como a un extraño: NetworkManager le
-# pide autenticación y no puede cambiar de wifi. Esta regla le devuelve ese permiso al
-# usuario del aparato mientras el escritorio está apagado (ver set_hdmi_desktop).
+# pide autenticación y no puede cambiar de wifi, y logind tampoco le deja reiniciar ni apagar
+# (Ajustes → Sistema; issue #4). Esta regla le devuelve esos permisos al usuario del aparato
+# mientras el escritorio está apagado (ver set_hdmi_desktop). El nombre del fichero es el de la
+# 0.1.7, cuando sólo era la red: así `restore` y las versiones viejas la siguen encontrando.
 POLKIT_RULE=/etc/polkit-1/rules.d/50-zeropower-network.rules
 LEDS=/sys/class/leds
 CPUFREQ=/sys/devices/system/cpu/cpufreq
@@ -263,9 +265,10 @@ device_user() {
 # polkit da los permisos de una sesión activa (allow_active) también a los procesos sin
 # sesión del mismo usuario si éste tiene una sesión gráfica (la de LightDM, con autologin).
 # Sin LightDM no hay ninguna y NetworkManager pide autenticación para cambiar de red, que el
-# lanzador no puede pedir («Not authorized to control networking»). La regla da al usuario
-# del aparato lo de NetworkManager que tendría con el escritorio encendido; polkitd vuelve a
-# leer rules.d solo al cambiar algo.
+# lanzador no puede pedir («Not authorized to control networking»); igual con `systemctl
+# reboot -i` del menú de Ajustes. La regla da al usuario del aparato lo de NetworkManager y el
+# reiniciar/apagar de logind que tendría con el escritorio encendido; polkitd vuelve a leer
+# rules.d solo al cambiar algo.
 set_network_rule() { # set_network_rule on|off
     local user
     case "$1" in
@@ -275,12 +278,21 @@ set_network_rule() { # set_network_rule on|off
             [ -n "$user" ] || return 0
             cat > "$POLKIT_RULE" <<RULE
 // ZeroPower: with the HDMI desktop (LightDM) off there is no active session, so
-// NetworkManager would ask the launcher for authentication it cannot give.
+// NetworkManager and logind would ask the launcher for authentication it cannot give
+// (switching Wi-Fi, and Settings > System > Reboot / Shut down).
 polkit.addRule(function(action, subject) {
-    if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 &&
-        subject.user == "$user") {
+    if (subject.user != "$user") return polkit.Result.NOT_HANDLED;
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0) return polkit.Result.YES;
+    switch (action.id) {
+    case "org.freedesktop.login1.reboot":
+    case "org.freedesktop.login1.reboot-multiple-sessions":
+    case "org.freedesktop.login1.reboot-ignore-inhibit":
+    case "org.freedesktop.login1.power-off":
+    case "org.freedesktop.login1.power-off-multiple-sessions":
+    case "org.freedesktop.login1.power-off-ignore-inhibit":
         return polkit.Result.YES;
     }
+    return polkit.Result.NOT_HANDLED;
 });
 RULE
             chmod 644 "$POLKIT_RULE"
