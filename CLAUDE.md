@@ -138,8 +138,10 @@ hub `1d6b`).
   polkit (mismo fichero, `50-zeropower-network.rules`, para que `restore` y las versiones viejas la encuentren) da ahora
   también `org.freedesktop.login1.reboot`/`power-off` (con `-multiple-sessions` e `-ignore-inhibit`, por el `-i`) al
   usuario del aparato; el `postinst` (`sync`) la reescribe al actualizar si el escritorio ya estaba apagado. Es la causa
-  más probable, no comprobada: cpzero no contestaba y en él no sale (autologin en tty1). Se le pregunta al del issue si
-  tenía el escritorio apagado. `.deb` en `~/Documentos/Software` y release; **tienda: pendiente de que Bruno diga**.
+  más probable. **Probado en cpzero** (1-dic): con `getty@tty1` parado (sin sesión activa, como el del issue), con la
+  0.1.7 `pkcheck -a org.freedesktop.login1.reboot -p <lanzador>` daba 2 (pide autenticación) y con la 0.1.8, 0; y
+  `systemd-run --user systemctl reboot -i` (como el lanzador, sin sesión) reinició el aparato. Luego tty1 vuelve sola.
+  Se le pregunta al del issue si tenía el escritorio apagado. `.deb` en `~/Documentos/Software` y release; **tienda: pendiente de que Bruno diga**.
 - **0.1.7 (28-nov-2026): cambiar de wifi con el escritorio HDMI apagado.** yunbudong11114 contó en la
   discusión #65 (y en [launcher#288](https://github.com/CardputerZero/launcher/issues/288)) que con *HDMI
   desktop* apagado el lanzador no puede pasar a otra wifi guardada («Not authorized to control
