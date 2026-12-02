@@ -4,6 +4,8 @@
 
 #include "power_logic.h"
 
+#include <cstdlib>
+
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -195,6 +197,35 @@ long long irq_count(const std::string& text, const std::string& name) {
         total = (total < 0 ? 0 : total) + sum;
     }
     return total;
+}
+
+MemInfo parse_meminfo(const std::string& text) {
+    MemInfo info;
+    auto field = [&](const char* key) -> long {
+        const std::string k = std::string(key) + ":";
+        std::size_t pos = 0;
+        while ((pos = text.find(k, pos)) != std::string::npos) {
+            if (pos == 0 || text[pos - 1] == '\n') {
+                return std::strtol(text.c_str() + pos + k.size(), nullptr, 10) / 1024;
+            }
+            pos += k.size();
+        }
+        return -1;
+    };
+    info.total_mb = field("MemTotal");
+    info.available_mb = field("MemAvailable");
+    return info;
+}
+
+std::string ram_gain_text(const MemInfo& before, const MemInfo& after, long noise_mb) {
+    if (before.available_mb < 0 || after.available_mb < 0) {
+        return "";
+    }
+    const long diff = after.available_mb - before.available_mb;
+    if (diff < noise_mb && diff > -noise_mb) {
+        return "";
+    }
+    return (diff > 0 ? "+" : "") + std::to_string(diff) + " MB";
 }
 
 } // namespace power

@@ -149,24 +149,38 @@ PowerControl::Result PowerControl::apply(const std::string& key, const std::stri
         return result;
     }
 
-    // LC_ALL=C: los mensajes de sudo, en inglés, para poder entenderlos.
-    // -p "": sin el texto "[sudo] password for…" mezclado con la respuesta del ayudante.
-    const auto r = password_line.empty()
-                       ? run_process({"env", "LC_ALL=C", "sudo", "-n", kHelper, "set", key, value})
-                       : run_process({"env", "LC_ALL=C", "sudo", "-S", "-p", "", kHelper, "set", key, value},
-                                     password_line);
-    const std::string line = last_line(r.output);
-    switch (power::classify_sudo(r.exit_code, r.output)) {
-    case power::SudoOutcome::Ok: {
-        const auto kv = power::parse_key_values(line);
+    result = run_helper({"set", key, value}, password_line);
+    if (result.ok) {
+        const auto kv = power::parse_key_values(result.value);
         const auto it = kv.find(key);
         result.value = it != kv.end() ? it->second : value;
         result.ok = result.value == value;
         if (!result.ok) {
             result.message = "Now: " + power::option_label(*info, result.value);
         }
-        break;
     }
+    return result;
+}
+
+PowerControl::Result PowerControl::run_helper(const std::vector<std::string>& args, std::string& password_line) {
+    Result result;
+    // LC_ALL=C: los mensajes de sudo, en inglés, para poder entenderlos.
+    // -p "": sin el texto "[sudo] password for…" mezclado con la respuesta del ayudante.
+    std::vector<std::string> cmd = {"env", "LC_ALL=C", "sudo"};
+    if (password_line.empty()) {
+        cmd.push_back("-n");
+    } else {
+        cmd.insert(cmd.end(), {"-S", "-p", ""});
+    }
+    cmd.push_back(kHelper);
+    cmd.insert(cmd.end(), args.begin(), args.end());
+    const auto r = run_process(cmd, password_line);
+    const std::string line = last_line(r.output);
+    switch (power::classify_sudo(r.exit_code, r.output)) {
+    case power::SudoOutcome::Ok:
+        result.ok = true;
+        result.value = line; // la última línea del ayudante: «clave=valor»
+        break;
     case power::SudoOutcome::NeedsPassword:
         result.needs_password = true;
         result.message = "Password required";
@@ -183,6 +197,40 @@ PowerControl::Result PowerControl::apply(const std::string& key, const std::stri
         break;
     }
     return result;
+}
+
+PowerControl::Result PowerControl::restore_all(std::string password_line) {
+    struct Wiper {
+        std::string& s;
+        ~Wiper() {
+            power::wipe(s);
+        }
+    } wiper{password_line};
+
+    Result result;
+    if (simulated_) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
+        if (!fake_sudo_ok_) {
+            if (password_line.empty()) {
+                result.needs_password = true;
+                return result;
+            }
+            if (password_line != fake_sudo_password_) {
+                result.wrong_password = true;
+                result.message = "Wrong password";
+                return result;
+            }
+            fake_sudo_ok_ = true;
+        }
+        for (const auto& info : power::all_settings()) {
+            if (info.applier == power::Applier::System) {
+                fake_system_[info.key] = info.default_value;
+            }
+        }
+        result.ok = true;
+        return result;
+    }
+    return run_helper({"reset"}, password_line);
 }
 
 } // namespace platform

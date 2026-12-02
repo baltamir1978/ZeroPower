@@ -4,7 +4,7 @@
 
 <p align="center"><b>Ahorro de batería y ajustes de energía para el M5Stack Cardputer Zero</b><br>En el lanzador del aparato se llama <b>Power</b>.</p>
 
-<p align="center"><img alt="versión: 0.1.8" src="https://img.shields.io/badge/versi%C3%B3n-0.1.8-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
+<p align="center"><img alt="versión: 0.1.9" src="https://img.shields.io/badge/versi%C3%B3n-0.1.9-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
 
 Ahorro de batería y ajustes de energía para el [M5Stack Cardputer Zero](https://docs.m5stack.com/)
 (Raspberry Pi CM0, 512 MB, pantalla de 320×170, Debian 13). En el lanzador se llama **Power**.
@@ -29,7 +29,8 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   bq27220), la carga, el voltaje y el tiempo que queda a ese ritmo, con el último minuto en
   barras. `R` empieza la media de cero: así se ve lo que ahorra cada ajuste. Debajo, **en qué
   posición está el interruptor USB** del lateral (ver más abajo): en amarillo si está en
-  *Host*, que gasta más; en verde si está en *Slave*.
+  *Host*, que gasta más; en verde si está en *Slave*. Y a su derecha, la **RAM libre** (la que
+  las apps pueden usar sin tirar de la swap) y la total.
 - **Hardware**:
   - **USB Ethernet**: *On*, *Auto-suspend* (el chip duerme si no hay cable: ~100 mA menos) u
     *Off* (desactivado).
@@ -45,8 +46,15 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     cierra su escritorio HDMI cuando el HDMI lleva 1, 5, 15 o 30 minutos desconectado (~55 MB
     de RAM). Lo que no se haya guardado en él se pierde: por defecto, *Keep desktop*.
   - **GPU memory**: la RAM que se reserva para el firmware de la GPU. La pantalla interna es
-    un panel SPI que no la usa: con **16 MB** quedan 48 MB más para Linux. Vale tras reiniciar
-    (la pista lo dice: *Needs restart*); es el único ajuste que lo necesita.
+    un panel SPI que no la usa, pero la cámara y el vídeo sí (probado en el aparato):
+
+    | GPU memory | RAM para Linux | Cámara (fotos y vídeo pequeño) | Vídeo HD (cámara a 1080p, Gallery al HDMI) |
+    |---|---|---|---|
+    | 16 MB | +48 MB | no | no |
+    | 32 MB | +32 MB | sí | no |
+    | 64 MB (de fábrica) | — | sí | sí |
+
+    Vale tras reiniciar (la pista lo dice: *Needs restart*); es el único ajuste que lo necesita.
   - **CPU max speed**: 1000 (de fábrica), 800 o 600 MHz. Vale ya mismo y tras reiniciar
     (`arm_freq` en `config.txt`). Las apps van más lentas, pero los ratos de mucho trabajo
     gastan menos; en reposo, a 600 MHz, sólo ~5 mA.
@@ -81,7 +89,12 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
 
 Cada ajuste se queda puesto en el propio sistema (servicios desactivados, una regla de `udev`,
 `config.txt`, la radio del wifi), así que sobrevive a los reinicios sin que nada tenga que
-volver a aplicarlo. **Al desinstalar ZeroPower, todo lo que cambió vuelve a como estaba.**
+volver a aplicarlo. Tres segundos después de cada cambio, la línea de abajo dice **cuánta RAM
+ha liberado** (o gastado): «Bluetooth: On · RAM free -8 MB».
+
+**Volver a fábrica**: en *Hardware* o *Services*, `R` dos veces devuelve todos los ajustes del
+sistema a como estaban antes de ZeroPower, sin desinstalarla. Las opciones de *Power saving* no
+cambian. **Al desinstalar ZeroPower, también vuelve todo a como estaba.**
 
 ## El interruptor USB del lateral
 
@@ -111,6 +124,7 @@ UART: LoRa, GPS, CC1101, NFC…) funcionan igual. ZeroPower lo enseña en la pan
 | | `Z` / `C` en uno de varias opciones | Elegir valor (queda marcado con `•`) |
 | | `ENTER` | Aplicar el valor elegido (sin elegir, pasa al siguiente) |
 | | `Esc` | Descartar lo elegido / volver |
+| | `R` dos veces (Hardware, Services) | Todos los ajustes del sistema a como venían de fábrica |
 | Contraseña | letras, `Shift`, `Sym` · `ENTER` · `Esc` | Escribirla · confirmar · no cambiar nada |
 | Battery | `R` | Empezar la media de cero |
 
@@ -191,6 +205,9 @@ el simulador no está el ayudante: la app simula el sistema en memoria.
 - Hecha sobre la [plantilla oficial](https://github.com/CardputerZero/Template) del Cardputer
   Zero (MIT, © M5Stack CardputerZero Community), con LVGL (MIT) e iconos Phosphor (MIT; ver
   `assets/fonts/LICENSE.txt`).
+- La RAM libre en directo, lo que libera cada ajuste y volver a fábrica desde la app vienen de
+  [ZeroOptimize](https://github.com/sukoshi1507/zeroptimize) de sukoshi1507 (MIT); el código
+  es propio.
 - Las ideas del ahorro con la pantalla apagada, el audio del lanzador y el Ethernet en
   auto-suspend, y sus medidas, son de
   [cz-battery-saver](https://github.com/InstantComet/cz-battery-saver) de InstantComet (MIT).
@@ -199,5 +216,8 @@ el simulador no está el ayudante: la app simula el sistema en memoria.
 
 ## Estado
 
+**0.1.9** (2-dic-2026): RAM libre en *Battery* y tras cada cambio; `R R` vuelve a fábrica;
+*GPU memory* avisa de lo que deja de funcionar con 16 y 32 MB (cámara y vídeo HD).
+**0.1.8** (1-dic-2026): reiniciar y apagar desde Ajustes con el escritorio HDMI apagado.
 **0.1.4** (24-nov-2026): la pantalla *Battery* dice en qué posición está el interruptor USB y lo que ahorra *Slave* (medido: 88 mA). **0.1.3** (22-nov-2026): *Screen timeout*; las apps abiertas ya no se confunden con un `nmcli` terminado del lanzador; el registro dice por qué despierta. **0.1.2** (20-nov-2026): sin fichero de sudoers y `zeropowerd` como servicio del sistema con el usuario del aparato (lo exige la tienda). **0.1.1**: los ajustes de sí/no son interruptores, como en iOS. **0.1.0**: primera versión. Probada en el simulador; en el aparato, el ayudante
 lee bien el estado del sistema. Falta probar en el aparato cada ajuste y el servicio.

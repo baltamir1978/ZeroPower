@@ -5,9 +5,12 @@
 #include "settings_screen.h"
 
 #include "asset_manager.h"
+#include "power_logic.h"
+#include "process.h"
 #include "theme.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -58,6 +61,13 @@ std::string user_name() {
 // Los puntos que caben en la casilla de la contraseña.
 constexpr std::size_t kMaxDots = 34;
 
+// «Clave» de volver a fábrica en la pantalla de la contraseña (no es ningún ajuste).
+constexpr const char* kRestoreKey = "*restore";
+
+power::MemInfo read_memory() {
+    return power::parse_meminfo(platform::read_text_file("/proc/meminfo"));
+}
+
 } // namespace
 
 SettingsScreen::SettingsScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets,
@@ -89,9 +99,10 @@ SettingsScreen::SettingsScreen(viewmodel::BaseViewModel& view_model, app::AssetM
                                              }
                                              // ESC con un valor elegido sin aplicar: se descarta
                                              // y se queda; otro ESC vuelve al menú.
-                                             if (!pending_.empty() || !confirm_key_.empty()) {
+                                             if (!pending_.empty() || !confirm_key_.empty() || confirm_restore_) {
                                                  pending_.clear();
                                                  confirm_key_.clear();
+                                                 confirm_restore_ = false;
                                                  refresh();
                                                  return true;
                                              }
@@ -267,6 +278,32 @@ bool SettingsScreen::handle_key(uint32_t key) {
     }
     const bool absent = current == "absent";
 
+    // R: volver a fábrica (sólo en Hardware y Services, que son los ajustes del sistema).
+    // Pide pulsarla otra vez, como apagar el Wi-Fi.
+    if ((key == 'r' || key == 'R') && group_ != power::Group::Saving) {
+        bool loaded;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            loaded = loaded_;
+        }
+        if (busy_ || !loaded) {
+            return true;
+        }
+        if (!confirm_restore_) {
+            confirm_restore_ = true;
+            pending_.clear();
+            confirm_key_.clear();
+        } else {
+            confirm_restore_ = false;
+            run_restore("");
+        }
+        refresh();
+        return true;
+    }
+    if (confirm_restore_) {
+        confirm_restore_ = false; // otra tecla: no se vuelve a fábrica
+    }
+
     switch (key) {
         case LV_KEY_UP:
         case 'f':
@@ -354,6 +391,7 @@ void SettingsScreen::run_apply(const std::string& key, const std::string& target
     }
     // La contraseña se mueve al hilo y PowerControl::apply la borra al acabar.
     start_job([this, key_name = key, target, line = std::move(password_line)]() mutable {
+        const power::MemInfo before = read_memory();
         const auto result = control_.apply(key_name, target, std::move(line));
         power::wipe(line);
         if (result.needs_password || result.wrong_password) {
@@ -367,7 +405,7 @@ void SettingsScreen::run_apply(const std::string& key, const std::string& target
             return;
         }
         auto values = control_.read_all();
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
         values_ = std::move(values);
         const power::SettingInfo* applied = power::find_setting(key_name);
         if (result.ok) {
@@ -376,8 +414,65 @@ void SettingsScreen::run_apply(const std::string& key, const std::string& target
                 message_ += " (restart to apply)";
             }
             message_error_ = false;
+            // Lo que ha liberado (o gastado) en RAM: se mira tres segundos después, cuando los
+            // servicios han terminado de pararse o arrancar (como hace ZeroOptimize).
+            if (applied->applier == power::Applier::System && !applied->needs_reboot && !control_.simulated()) {
+                const std::string done = message_;
+                message_ = done + " · measuring RAM…";
+                lock.unlock(); // la pantalla sigue pintándose mientras se espera
+                std::this_thread::sleep_for(std::chrono::seconds(3));
+                const std::string gain = power::ram_gain_text(before, read_memory());
+                lock.lock();
+                message_ = gain.empty() ? done : done + " · RAM free " + gain;
+            }
         } else {
             message_ = std::string(applied->title) + ": " + result.message;
+            message_error_ = true;
+        }
+    });
+}
+
+void SettingsScreen::run_restore(std::string password_line) {
+    if (busy_) {
+        power::wipe(password_line);
+        return;
+    }
+    applying_key_.clear();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        message_ = "Back to stock…";
+        message_error_ = false;
+    }
+    start_job([this, line = std::move(password_line)]() mutable {
+        const power::MemInfo before = read_memory();
+        const auto result = control_.restore_all(std::move(line));
+        power::wipe(line);
+        if (result.needs_password || result.wrong_password) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            password_wanted_ = true;
+            password_wrong_ = result.wrong_password;
+            password_key_ = kRestoreKey;
+            password_value_.clear();
+            message_.clear();
+            return;
+        }
+        auto values = control_.read_all();
+        std::lock_guard<std::mutex> lock(mutex_);
+        values_ = std::move(values);
+        if (result.ok) {
+            // La memoria de la GPU y la CPU van en config.txt: si cambian, valen al reiniciar.
+            const auto gpu = values_.find("gpu_mem");
+            const auto active = values_.find("gpu_mem_active");
+            const bool restart = gpu != values_.end() && active != values_.end() && !active->second.empty() &&
+                                 gpu->second != active->second;
+            message_ = restart ? "Back to stock (restart for GPU memory)" : "Back to stock";
+            const std::string gain = power::ram_gain_text(before, read_memory());
+            if (!gain.empty()) {
+                message_ += " · RAM free " + gain;
+            }
+            message_error_ = false;
+        } else {
+            message_ = "Back to stock: " + result.message;
             message_error_ = true;
         }
     });
@@ -393,7 +488,11 @@ bool SettingsScreen::handle_password_key(uint32_t key) {
             // El espacio no: puede ir en la contraseña.
             if (!password_.empty() && !busy_) {
                 prompt_checking_ = true;
-                run_apply(prompt_key_, prompt_value_, password_.take_line());
+                if (prompt_key_ == kRestoreKey) {
+                    run_restore(password_.take_line());
+                } else {
+                    run_apply(prompt_key_, prompt_value_, password_.take_line());
+                }
             }
             break;
         case LV_KEY_BACKSPACE:
@@ -443,9 +542,10 @@ void SettingsScreen::refresh_password_prompt(const view::ThemePalette& colors) {
     lv_obj_set_style_border_color(prompt_field_, prompt_wrong_ ? kErrorColor : colors.primary, 0);
 
     const power::SettingInfo* info = power::find_setting(prompt_key_);
-    const std::string what = info ? std::string(info->title) + " → " + power::option_label(*info, prompt_value_)
-                                  : std::string("this setting");
-    set_text(prompt_text_, "Changing " + what + " needs root. Enter the sudo password for " + user_name() + ".");
+    const std::string what = info ? "Changing " + std::string(info->title) + " → " + power::option_label(*info, prompt_value_)
+                             : prompt_key_ == kRestoreKey ? std::string("Going back to stock")
+                                                          : std::string("Changing this setting");
+    set_text(prompt_text_, what + " needs root. Enter the sudo password for " + user_name() + ".");
     set_text(prompt_dots_, password_.masked(kMaxDots) + (prompt_checking_ ? "" : "_"));
     set_text(prompt_error_, prompt_wrong_ ? "Wrong password, try again" : "");
     set_text(prompt_footer_, prompt_checking_ ? "Checking password…" : "ENTER confirm   ESC cancel");
@@ -576,6 +676,9 @@ void SettingsScreen::refresh() {
     lv_color_t status_color = colors.text_disabled;
     if (!confirm_key_.empty()) {
         status = "Remote access will be lost. Press again to turn off.";
+        status_color = kWarnColor;
+    } else if (confirm_restore_) {
+        status = "R again: all system settings back to stock";
         status_color = kWarnColor;
     } else if (busy_ && loaded) {
         status = message.empty() ? "Working…" : message;

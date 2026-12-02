@@ -254,6 +254,26 @@ void test_irq_count() {
     CHECK(power::irq_count(after, "tca8418") > power::irq_count(text, "tca8418"));
 }
 
+void test_meminfo() {
+    const std::string text =
+        "MemTotal:         423968 kB\n"
+        "MemFree:           26624 kB\n"
+        "MemAvailable:     200704 kB\n"
+        "SwapTotal:        212988 kB\n";
+    const auto m = power::parse_meminfo(text);
+    CHECK(m.total_mb == 414);
+    CHECK(m.available_mb == 196);
+    CHECK(power::parse_meminfo("").available_mb == -1);
+    // «MemAvailable» no se confunde con otra línea que lo lleve dentro.
+    CHECK(power::parse_meminfo("XMemTotal: 999 kB\nMemTotal: 2048 kB\n").total_mb == 2);
+
+    power::MemInfo before{414, 196}, after{414, 219};
+    CHECK(power::ram_gain_text(before, after) == "+23 MB");
+    CHECK(power::ram_gain_text(after, before) == "-23 MB");
+    CHECK(power::ram_gain_text(before, {414, 200}).empty()); // ruido (< 5 MB)
+    CHECK(power::ram_gain_text({}, after).empty());
+}
+
 int main() {
     test_catalog();
     test_key_values_and_daemon_config();
@@ -265,6 +285,7 @@ int main() {
     test_sudo_password();
     test_usb_switch();
     test_irq_count();
+    test_meminfo();
     if (failures == 0) {
         std::printf("power_model_test: todo bien\n");
     }

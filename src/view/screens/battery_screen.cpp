@@ -5,6 +5,7 @@
 #include "battery_screen.h"
 
 #include "asset_manager.h"
+#include "process.h"
 #include "theme.h"
 
 #include <algorithm>
@@ -86,9 +87,18 @@ void BatteryScreen::build_content(lv_obj_t* content) {
 
     usb_ = lv_label_create(content);
     lv_obj_set_style_text_font(usb_, small ? small : &lv_font_montserrat_12, 0);
-    lv_obj_set_width(usb_, kW - 20);
+    lv_obj_set_width(usb_, 145);
     lv_label_set_long_mode(usb_, LV_LABEL_LONG_CLIP);
     lv_obj_set_pos(usb_, 10, kUsbTop);
+
+    // La RAM libre, a la derecha de la misma línea: lo que liberan el escritorio HDMI, el
+    // Bluetooth o la memoria de la GPU (idea de ZeroOptimize, de sukoshi1507).
+    ram_ = lv_label_create(content);
+    lv_obj_set_style_text_font(ram_, small ? small : &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_align(ram_, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_width(ram_, 150);
+    lv_label_set_long_mode(ram_, LV_LABEL_LONG_CLIP);
+    lv_obj_set_pos(ram_, kW - 10 - 150, kUsbTop);
 
     hint_ = lv_label_create(content);
     lv_obj_set_style_text_font(hint_, small ? small : &lv_font_montserrat_12, 0);
@@ -117,6 +127,7 @@ void BatteryScreen::sample() {
     const bool bus = platform::read_usb_vendors(vendors);
     usb_switch_ = std::getenv("ZEROPOWER_FAKE_BATTERY") ? power::UsbSwitch::Host
                                                         : power::usb_switch_state(bus, vendors);
+    memory_ = power::parse_meminfo(platform::read_text_file("/proc/meminfo"));
     if (battery_dir_.empty()) {
         // Simulador: unos números que se mueven, para ver la pantalla.
         static int tick = 0;
@@ -220,17 +231,25 @@ void BatteryScreen::refresh() {
     // Interruptor USB: en Host el hub interno está encendido y gasta unos 90 mA más.
     switch (usb_switch_) {
         case power::UsbSwitch::Host:
-            set_text(usb_, "USB switch: Host \xC2\xB7 hub on, ~90 mA more");
+            set_text(usb_, "USB: Host \xC2\xB7 +90 mA");
             lv_obj_set_style_text_color(usb_, colors.warning, 0);
             break;
         case power::UsbSwitch::Slave:
-            set_text(usb_, "USB switch: Slave \xC2\xB7 hub off, ~90 mA saved");
+            set_text(usb_, "USB: Slave \xC2\xB7 -90 mA");
             lv_obj_set_style_text_color(usb_, colors.success, 0);
             break;
         default:
             set_text(usb_, "");
             break;
     }
+
+    if (memory_.available_mb >= 0 && memory_.total_mb > 0) {
+        std::snprintf(buf, sizeof(buf), "RAM %ld / %ld MB free", memory_.available_mb, memory_.total_mb);
+        set_text(ram_, buf);
+    } else {
+        set_text(ram_, "");
+    }
+    lv_obj_set_style_text_color(ram_, colors.text, 0);
 }
 
 void BatteryScreen::timer_cb(lv_timer_t* timer) {

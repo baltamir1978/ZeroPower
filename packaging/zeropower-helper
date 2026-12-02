@@ -521,5 +521,14 @@ case "${1:-}" in
         [ "$(id -u)" -eq 0 ] || die "sync needs root"
         sync_rules
         ;;
-    *) die "usage: status | get <setting> | set <setting> <value> | restore | sync" ;;
+    reset)
+        # «Back to stock» desde la app (tecla R): lo mismo que al desinstalar, pero con
+        # ZeroPower aún instalada; si el escritorio se queda apagado (porque ya lo estaba antes),
+        # la regla de polkit vuelve, o el lanzador no podría cambiar de wifi ni reiniciar.
+        [ "$(id -u)" -eq 0 ] || die "reset needs root"
+        restore
+        sync_rules
+        echo "reset=ok"
+        ;;
+    *) die "usage: status | get <setting> | set <setting> <value> | restore | reset | sync" ;;
 esac

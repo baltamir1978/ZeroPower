@@ -6,6 +6,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace platform {
 
@@ -41,8 +42,15 @@ public:
     // entrada estándar, y la borra al acabar. Nunca se guarda ni va en la línea de órdenes.
     Result apply(const std::string& key, const std::string& value, std::string password_line = "");
 
+    // Devuelve los ajustes del sistema a como estaban antes de ZeroPower (`zeropower-helper
+    // reset`, lo mismo que al desinstalar). Las opciones de zeropowerd no se tocan. La
+    // contraseña, como en apply.
+    Result restore_all(std::string password_line = "");
+
 private:
     std::map<std::string, std::string> read_daemon_values() const;
+    // sudo del ayudante con `args`, sin contraseña o con ella; rellena el resultado según sudo.
+    Result run_helper(const std::vector<std::string>& args, std::string& password_line);
 
     bool simulated_ = false;
     std::map<std::string, std::string> fake_system_;

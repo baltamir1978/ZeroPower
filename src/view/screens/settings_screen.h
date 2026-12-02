@@ -47,6 +47,7 @@ private:
     void start_job(std::function<void()> job);
     void apply_value(const power::SettingInfo& info, const std::string& target);
     void run_apply(const std::string& key, const std::string& target, std::string password_line);
+    void run_restore(std::string password_line);
     void open_password_prompt(bool wrong);
     void close_password_prompt();
     void refresh();
@@ -63,6 +64,7 @@ private:
     int first_ = 0; // primera fila que se ve
     std::map<std::string, std::string> pending_; // valor elegido y aún sin aplicar
     std::string confirm_key_;                    // segundo ENTER pendiente (acceso remoto)
+    bool confirm_restore_ = false;               // segunda R pendiente (volver a fábrica)
     std::string applying_key_;                   // el interruptor ya se ve en su nuevo valor
     std::string applying_value_;
 

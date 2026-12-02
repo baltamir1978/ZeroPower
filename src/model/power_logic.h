@@ -155,4 +155,20 @@ UsbSwitch usb_switch_state(bool bus_present, const std::vector<std::string>& ven
  */
 long long irq_count(const std::string& text, const std::string& name);
 
+/**
+ * La memoria según `/proc/meminfo` (`text`), en MB. `available` es `MemAvailable`: lo que las
+ * apps pueden usar sin tirar de la swap, que es lo que liberan el escritorio HDMI, el
+ * Bluetooth o la memoria de la GPU. -1 en lo que no esté.
+ */
+struct MemInfo {
+    long total_mb = -1;
+    long available_mb = -1;
+};
+MemInfo parse_meminfo(const std::string& text);
+
+// «+23 MB» / «-4 MB» de RAM libre tras un cambio; vacío si no se sabe o si la diferencia es
+// menor que `noise_mb` (MemAvailable baila unos MB sin que se toque nada: en cpzero, apagar el
+// Bluetooth marcó -4 MB).
+std::string ram_gain_text(const MemInfo& before, const MemInfo& after, long noise_mb = 5);
+
 } // namespace power

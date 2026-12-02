@@ -91,7 +91,11 @@ Tools/compilar.sh simulador # abre el simulador en este escritorio (X11)
   GPU. `gpu_mem=64` de fábrica; 16 basta para la pantalla, pero con 16 el firmware es el
   recortado (`start_cd`) y no hay decodificador de vídeo por hardware: ZeroGallery (0.6.1) lo usa
   para mandar vídeo al HDMI si está, y **necesita 64**: con 32 el decodificador aparece pero el
-  firmware no puede crearlo («Not enough GPU mem?», probado el 25-nov-2026). Bruno lo prefiere y `cpzero` volvió a 64 el 25-nov-2026
+  firmware no puede crearlo («Not enough GPU mem?», probado el 25-nov-2026). **La cámara**
+  (IMX219, `rpicam-still`/`rpicam-vid`, 2-dic-2026): con 16 no arranca («rpicam-apps currently
+  only supports the Raspberry Pi platforms»: el firmware recortado no la ve); con 32, fotos y
+  vídeo a 640×480 sí, pero a 1080p «failed to start output streaming»; con 64, todo. Por eso
+  las opciones dicen «16 MB, no camera» y «32 MB, no HD video». Bruno lo prefiere y `cpzero` volvió a 64 el 25-nov-2026
   (puesto desde la propia app y reiniciado).
 - Ethernet USB interno: `0fe6:9900` (SR9900A) en `1-1.1`, detrás de un hub Genesys.
 - Bluetooth por UART (`hci0`); la radio ya venía bloqueada por rfkill.
@@ -131,6 +135,17 @@ hub `1d6b`).
 
 ## Estado
 
+- **0.1.9 (2-dic-2026): ideas de ZeroOptimize** (sukoshi1507, MIT; código propio). RAM libre
+  (`MemAvailable`/`MemTotal`, `power::parse_meminfo`) a la derecha de la línea del interruptor USB
+  en *Battery* (textos acortados: en el aparato las letras salen más grandes y se pisaban). Tras
+  cada ajuste del sistema que no pide reiniciar, el hilo espera 3 s y la línea de estado añade
+  «RAM free +N MB» (`ram_gain_text`, ruido < 5 MB: apagar el Bluetooth marcó -4). `R` dos veces en
+  Hardware/Services → `zeropower-helper reset` (= `restore` + `sync_rules`, para que la regla de
+  polkit siga si el escritorio queda apagado) con el mismo camino de sudo/contraseña
+  (`PowerControl::restore_all`, `run_helper` común con `apply`). *GPU memory* avisa de la cámara
+  (ver Hardware). Probado en cpzero: `R R` dejó todo de fábrica («Back to stock · RAM free -58
+  MB») y se volvieron a poner a mano los ajustes de Bruno. `Tools/compilar.sh` monta el SDK de
+  `.cache` en Docker (en plex el enlace no llevaba a ningún sitio dentro del contenedor).
 - **0.1.8 (1-dic-2026): reiniciar y apagar desde Ajustes con el escritorio HDMI apagado.** detonation abrió el issue
   [#4](https://github.com/baltamir1978/ZeroPower/issues/4): con ZeroPower instalada, Ajustes → Sistema → Reiniciar no hace
   nada (por consola sí). El lanzador reinicia con `systemctl reboot -i` (`cp0_lvgl_process.cpp`), y logind, como

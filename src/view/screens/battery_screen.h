@@ -51,6 +51,8 @@ private:
     lv_obj_t* hint_ = nullptr;
     lv_obj_t* usb_ = nullptr; // posición del interruptor USB (Host gasta más)
     power::UsbSwitch usb_switch_ = power::UsbSwitch::Unknown;
+    lv_obj_t* ram_ = nullptr; // RAM libre (MemAvailable) / total
+    power::MemInfo memory_;
     lv_timer_t* timer_ = nullptr;
 };
 

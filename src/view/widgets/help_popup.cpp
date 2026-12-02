@@ -38,8 +38,8 @@ constexpr std::array<HelpRow, 4> kBatteryRows = {{
 
 constexpr std::array<HelpRow, 5> kSettingsRows = {{
     {"F / X", "Choose a setting"},
-    {"Z / C", "Choose a value"},
-    {"ENTER", "Apply"},
+    {"Z / C · ENTER", "Choose a value · apply"},
+    {"R R", "System settings back to stock"},
     {"ESC", "Discard / back"},
     {"T", "Light / dark"},
 }};
