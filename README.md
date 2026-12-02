@@ -151,6 +151,20 @@ En el Cardputer de este repositorio, tal cual y en reposo: **378 mA** (wifi, bri
 Las aplicaciones hechas con la plantilla oficial además tenían un núcleo de la CPU al 100 %
 mientras estaban abiertas (arreglado en esta y en las demás apps de este autor).
 
+## Sistemas compatibles
+
+Sólo para el **sistema oficial del Cardputer Zero** (Debian 13 con el lanzador `APPLaunch`):
+ZeroPower pausa ese lanzador, usa systemd, logind y polkit, y deshace lo que cambia contando
+con lo que trae ese sistema. No está pensado ni probado para otros sistemas hechos para el
+aparato:
+
+- **[Kali Cyberdeck](https://github.com/on-my-machine-works/kali-on-cardputerzero)**: su
+  interfaz (`czctl`) ya apaga la pantalla, bloquea el teclado y regula la CPU por su cuenta, y
+  `APPLaunch` sólo funciona mientras se abre desde su menú. Los dos se pisarían: mejor no
+  instalarlo allí.
+- **[CPZ-Alpine](https://github.com/kkazakov/cardputer-zero-alpine-linux)**: no tiene `apt`,
+  systemd ni polkit, así que el `.deb` no se instala y el servicio no podría funcionar.
+
 ## Instalar
 
 La forma más fácil es la **tienda de apps** del propio Cardputer Zero. También se puede bajar el `.deb` de la última versión de **[Releases](../../releases/latest)** e instalarlo:
