@@ -135,6 +135,22 @@ hub `1d6b`).
 
 ## Estado
 
+- **0.2.2 (9-dic-2026): CPU governor y un servicio más ligero.** Bruno pidió repasar la app para
+  ahorrar más. Medido en cpzero (pantalla apagada, con batería, interruptor USB en Slave): **~192 mA
+  en reposo**; el governor no cambia nada en reposo (ondemand, conservative, schedutil y powersave
+  dan lo mismo: la CPU ya está a 600 MHz y dormida), pausar lanzador y audio sólo 4 mA (el perfil
+  de batería ya silencia el lanzador) y este kernel no deja apagar núcleos (`cpuN/online`: permiso
+  denegado incluso como root). Nuevo ajuste **CPU governor** (Hardware y perfiles: enchufado
+  ondemand, batería conservative): el ayudante lo escribe en `scaling_governor` y, para el arranque,
+  en `/etc/tmpfiles.d/zeropower-governor.conf` (ondemand = de fábrica, sin fichero). `zeropowerd`
+  pasa de 22 a 3 *ticks* de CPU por minuto en reposo: interrupciones del teclado en
+  `/sys/kernel/irq/<n>/per_cpu_count` en vez de `/proc/interrupts`, poll de 2 s con la pantalla
+  apagada (0,3 s sólo si otra app tiene el teclado), la app abierta cada 2 s, los no-teclados no se
+  reabren cada 5 s y del medidor sólo `status`/`capacity` (`read_battery_brief`: cada fichero es una
+  consulta I²C). Probado en cpzero: el perfil de batería puso conservative y una tecla enciende la
+  pantalla. Lo que más gasta en reposo y no es de ZeroPower: el lanzador (~0,9 % de CPU), PipeWire
+  (~0,6 %), tailscaled (~0,3 %), el Wi-Fi (~27 interrupciones/s) y ZeroRemote con todo apagado (~0,2 %).
+
 - **0.2.1 (9-dic-2026): Battery lee en un hilo aparte** (lo prometido en
   [#4](https://github.com/baltamir1978/ZeroPower/issues/4): a detonation se le colgaba la pantalla
   Battery). `BatteryScreen::Sampler` busca el medidor y lee batería, USB y `/proc/meminfo` una vez

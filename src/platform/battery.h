@@ -27,6 +27,9 @@ struct BatteryReading {
 // La primera fuente de tipo «Battery» de /sys/class/power_supply ("" si no hay).
 std::string find_battery_dir();
 BatteryReading read_battery(const std::string& dir);
+// Sólo `status` y `capacity`: zeropowerd lo mira a menudo y cada fichero del medidor es una
+// consulta por I²C al bq27220 (read_battery hace seis).
+BatteryReading read_battery_brief(const std::string& dir);
 
 // Brillo de la pantalla (/sys/class/backlight/*/brightness); -1 si no hay.
 std::string find_backlight_dir();

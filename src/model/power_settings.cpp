@@ -48,6 +48,12 @@ const std::vector<SettingInfo>& all_settings() {
         {"cpu_max", Group::Hardware, Applier::System, "CPU max speed",
          "Caps the CPU clock: apps get slower, busy moments draw less. Idle: ~5 mA at 600 MHz.",
          {{"1000", "1000 MHz"}, {"800", "800 MHz"}, {"600", "600 MHz"}}, "1000"},
+        {"cpu_governor", Group::Hardware, Applier::System, "CPU governor",
+         "How the CPU picks its speed. Conservative ramps up slowly (less draw on light work); "
+         "Powersave stays at the minimum, Performance at the maximum.",
+         {{"ondemand", "On demand"}, {"conservative", "Conservative"}, {"schedutil", "Schedutil"},
+          {"powersave", "Powersave"}, {"performance", "Performance"}},
+         "ondemand"},
         {"status_led", Group::Hardware, Applier::System, "Status LED",
          "The green activity LED of the CM0 module (~4 mA).", kOnOff, "on"},
         {"grove_5v", Group::Hardware, Applier::System, "Grove 5V",

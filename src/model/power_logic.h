@@ -154,6 +154,11 @@ UsbSwitch usb_switch_state(bool bus_present, const std::vector<std::string>& ven
  * interrupción del TCA8418, que el kernel cuenta igual.
  */
 long long irq_count(const std::string& text, const std::string& name);
+// El número de la interrupción de `name` en /proc/interrupts («55» en « 55: … tca8418»), o -1.
+// Con él basta leer /sys/kernel/irq/<n>/per_cpu_count, mucho más corto que /proc/interrupts.
+int irq_number(const std::string& text, const std::string& name);
+// La suma de «12,0,3,4» (per_cpu_count); -1 si no hay ningún número.
+long long sum_counts(const std::string& text);
 
 /**
  * La memoria según `/proc/meminfo` (`text`), en MB. `available` es `MemAvailable`: lo que las

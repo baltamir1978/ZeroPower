@@ -49,7 +49,7 @@ const std::vector<std::string>& profile_keys() {
     // Bluetooth y el escritorio HDMI (lightdm, con lo que le hace falta) encendidos al estar
     // enchufado y apagados con batería: lo pidió Bruno el 9-dic-2026.
     static const std::vector<std::string> kKeys = {
-        "cpu_max",    "ethernet",   "bluetooth",      "hdmi_desktop",
+        "cpu_max",    "cpu_governor", "ethernet",     "bluetooth",      "hdmi_desktop",
         "status_led", "apt_timers", "screen_timeout", "quiet_launcher",
     };
     return kKeys;
@@ -71,11 +71,11 @@ std::map<std::string, std::string>& Profiles::for_source(PowerSource source) {
 Profiles default_profiles() {
     Profiles p;
     p.plugged = {
-        {"cpu_max", "1000"},   {"ethernet", "on"},  {"bluetooth", "on"},       {"hdmi_desktop", "on"},
+        {"cpu_max", "1000"},   {"cpu_governor", "ondemand"}, {"ethernet", "on"},  {"bluetooth", "on"},       {"hdmi_desktop", "on"},
         {"status_led", "on"},  {"apt_timers", "on"}, {"screen_timeout", "600"}, {"quiet_launcher", "off"},
     };
     p.battery = {
-        {"cpu_max", "800"},     {"ethernet", "auto"}, {"bluetooth", "off"},      {"hdmi_desktop", "off"},
+        {"cpu_max", "800"},     {"cpu_governor", "conservative"}, {"ethernet", "auto"}, {"bluetooth", "off"},      {"hdmi_desktop", "off"},
         {"status_led", "off"},  {"apt_timers", "off"}, {"screen_timeout", "120"}, {"quiet_launcher", "on"},
     };
     return p;

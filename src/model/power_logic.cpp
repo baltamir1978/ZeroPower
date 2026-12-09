@@ -199,6 +199,50 @@ long long irq_count(const std::string& text, const std::string& name) {
     return total;
 }
 
+int irq_number(const std::string& text, const std::string& name) {
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find('\n', start);
+        if (end == std::string::npos) {
+            end = text.size();
+        }
+        const std::string line = text.substr(start, end - start);
+        start = end + 1;
+        const size_t colon = line.find(':');
+        if (colon == std::string::npos || line.find(name, colon) == std::string::npos) {
+            continue;
+        }
+        const size_t first = line.find_first_not_of(' ');
+        if (first == std::string::npos || first >= colon) {
+            continue;
+        }
+        const std::string number = line.substr(first, colon - first);
+        if (number.find_first_not_of("0123456789") != std::string::npos) {
+            continue; // «IPI0:», «Err:»…
+        }
+        return std::atoi(number.c_str());
+    }
+    return -1;
+}
+
+long long sum_counts(const std::string& text) {
+    long long sum = -1;
+    size_t i = 0;
+    while (i < text.size()) {
+        if (text[i] >= '0' && text[i] <= '9') {
+            size_t j = i;
+            while (j < text.size() && text[j] >= '0' && text[j] <= '9') {
+                ++j;
+            }
+            sum = (sum < 0 ? 0 : sum) + std::stoll(text.substr(i, j - i));
+            i = j;
+        } else {
+            ++i;
+        }
+    }
+    return sum;
+}
+
 MemInfo parse_meminfo(const std::string& text) {
     MemInfo info;
     auto field = [&](const char* key) -> long {

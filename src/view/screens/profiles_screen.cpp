@@ -72,6 +72,12 @@ std::string short_label(const std::string& key, const std::string& value) {
     if (label == "Auto-suspend") {
         return "Auto";
     }
+    if (label == "Conservative") {
+        return "Conserv.";
+    }
+    if (label == "Performance") {
+        return "Perform.";
+    }
     return label;
 }
 
@@ -276,7 +282,7 @@ void ProfilesScreen::refresh() {
                                           : power::PowerSource::Unknown;
     }
     if (source == power::PowerSource::Unknown) {
-        source = power::source_from_status(platform::read_battery(platform::find_battery_dir()).status);
+        source = power::source_from_status(platform::read_battery_brief(platform::find_battery_dir()).status);
     }
     std::string header = std::string("Now: ") + power::source_label(source);
     const auto st = state.find("state");

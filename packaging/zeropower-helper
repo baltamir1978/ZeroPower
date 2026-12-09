@@ -34,6 +34,10 @@ LED_RULE=/etc/udev/rules.d/70-zeropower-leds.rules
 POLKIT_RULE=/etc/polkit-1/rules.d/50-zeropower-network.rules
 LEDS=/sys/class/leds
 CPUFREQ=/sys/devices/system/cpu/cpufreq
+# El governor no tiene sitio en config.txt: se pone al arrancar con systemd-tmpfiles (que corre
+# como root antes que nada), igual que las reglas de udev, sin servicio propio.
+GOV_TMPFILES=/etc/tmpfiles.d/zeropower-governor.conf
+GOVERNORS="ondemand conservative schedutil powersave performance"
 EXTRA_UNITS="rpcbind.service rpcbind.socket nfs-blkmap.service avahi-daemon.service avahi-daemon.socket apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer"
 # Los mismos, de uno en uno (cada servicio con su socket). `extra_services` (todos a la vez)
 # queda de la 0.1.3: se acepta y se deshace al desinstalar, pero ya no sale en `status`.
@@ -162,8 +166,15 @@ get_cpu_max() {
     echo "${v:-1000}"
 }
 
+get_cpu_governor() {
+    local g
+    g=$(cat "$CPUFREQ/policy0/scaling_governor" 2>/dev/null) || { echo absent; return; }
+    echo "${g:-absent}"
+}
+
 get_value() {
     case "$1" in
+        cpu_governor) get_cpu_governor ;;
         ethernet) get_ethernet ;;
         wifi) get_wifi ;;
         bluetooth) get_bluetooth ;;
@@ -181,7 +192,7 @@ get_value() {
     esac
 }
 
-KEYS="ethernet wifi bluetooth hdmi_desktop gpu_mem tailscale $SERVICE_KEYS journal_ram cpu_max status_led grove_5v gpio_5v"
+KEYS="ethernet wifi bluetooth hdmi_desktop gpu_mem tailscale $SERVICE_KEYS journal_ram cpu_max cpu_governor status_led grove_5v gpio_5v"
 RESTORE_KEYS="$KEYS extra_services"
 
 status() {
@@ -465,9 +476,32 @@ set_cpu_max() {
     sync
 }
 
+set_cpu_governor() {
+    local p
+    case " $GOVERNORS " in *" $1 "*) ;; *) die "cpu_governor: ${GOVERNORS// /|}" ;; esac
+    grep -qw "$1" "$CPUFREQ/policy0/scaling_available_governors" 2>/dev/null || die "cpu_governor: $1 not in this kernel"
+    # Ya mismo; cambiar de governor no toca scaling_max_freq (el tope de cpu_max sigue).
+    for p in "$CPUFREQ"/policy*; do
+        [ -f "$p/scaling_governor" ] && echo "$1" > "$p/scaling_governor"
+    done
+    # Y al arrancar. ondemand es el de fábrica del kernel de Raspberry Pi: sin fichero.
+    if [ "$1" = ondemand ]; then
+        rm -f "$GOV_TMPFILES"
+    else
+        mkdir -p "$(dirname "$GOV_TMPFILES")"
+        {
+            echo "# ZeroPower: CPU governor at boot (zeropower-helper set cpu_governor)"
+            for p in "$CPUFREQ"/policy*; do
+                echo "w $p/scaling_governor - - - - $1"
+            done
+        } > "$GOV_TMPFILES"
+    fi
+}
+
 set_value() {
     remember_original "$1"
     case "$1" in
+        cpu_governor) set_cpu_governor "$2" ;;
         ethernet) set_ethernet "$2" ;;
         wifi) set_wifi "$2" ;;
         bluetooth) set_bluetooth "$2" ;;

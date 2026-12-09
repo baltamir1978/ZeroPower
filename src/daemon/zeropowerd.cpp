@@ -27,8 +27,10 @@
 // Las ideas (y las medidas de cuánto ahorra cada una) son de cz-battery-saver
 // (github.com/InstantComet/cz-battery-saver, MIT); el código es propio.
 //
-// Gasto propio: duerme en poll() sobre el teclado con 1 s de tope; lee el brillo cada
-// segundo, si está enchufado cada 5 s, la batería cada 20 s y sus opciones cada 3 s.
+// Gasto propio: duerme en poll() sobre el teclado con 1 s de tope (2 s con la pantalla apagada;
+// 0,3 s sólo si otra app tiene el teclado en exclusiva); mira la app abierta cada 2 s, si está
+// enchufado cada 5 s (sólo `status` del medidor), la batería cada 20 s (`status` y `capacity`) y
+// sus opciones cada 3 s. Las teclas por interrupciones, en /sys/kernel/irq/<n>/per_cpu_count.
 
 #include "battery.h"
 #include "framebuffer.h"
@@ -295,6 +297,13 @@ struct Keyboard {
 // se queda el del Cardputer en exclusiva (EVIOCGRAB) y reenvía cada tecla por un teclado virtual
 // (uinput) suyo; si sólo se mirase el físico, ZeroPower no vería ninguna.
 void scan_keyboards(std::vector<Keyboard>& open) {
+    // Lo que ya se vio que no es un teclado no se vuelve a abrir en cada repaso (eran cuatro
+    // open + ioctl cada 5 s); cada minuto se olvida, por si su nombre lo ha cogido otro aparato.
+    static std::vector<std::string> rejected;
+    static int scans = 0;
+    if (++scans % 12 == 0) {
+        rejected.clear();
+    }
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator("/dev/input", ec)) {
         const std::string name = entry.path().filename().string();
@@ -305,6 +314,9 @@ void scan_keyboards(std::vector<Keyboard>& open) {
         bool known = false;
         for (const auto& k : open) {
             known = known || k.path == path;
+        }
+        for (const auto& r : rejected) {
+            known = known || r == path;
         }
         if (known) {
             continue;
@@ -328,6 +340,7 @@ void scan_keyboards(std::vector<Keyboard>& open) {
             }
         }
         ::close(fd);
+        rejected.push_back(path);
     }
 }
 
@@ -347,6 +360,17 @@ bool drain_keys(int fd) {
 // Si otra app se queda el teclado en exclusiva (EVIOCGRAB: cardputer-remote lo hace), las
 // teclas ya no llegan por evdev, pero la interrupción sí: así la pantalla sigue despertando.
 long long keyboard_irqs() {
+    // Se mira varias veces por segundo con la pantalla apagada: el contador de su interrupción
+    // en /sys/kernel/irq es una línea; /proc/interrupts entero, unos 3 KB que el kernel monta
+    // cada vez. Si no está (otro kernel), como antes.
+    static int irq = power::irq_number(platform::read_text_file("/proc/interrupts"), "tca8418");
+    if (irq >= 0) {
+        const long long n =
+            power::sum_counts(platform::read_text_file("/sys/kernel/irq/" + std::to_string(irq) + "/per_cpu_count"));
+        if (n >= 0) {
+            return n;
+        }
+    }
     return power::irq_count(platform::read_text_file("/proc/interrupts"), "tca8418");
 }
 
@@ -405,7 +429,8 @@ int main() {
     std::vector<Keyboard> kbds;
     long long last_irqs = keyboard_irqs();
     bool grab_noted = false;
-    double next_config = 0, next_battery = 0, next_scan = 0, next_audio = 0, next_source = 0;
+    double next_config = 0, next_battery = 0, next_scan = 0, next_audio = 0, next_source = 0, next_app = 0;
+    std::string cached_app;
 
     const std::string profiles_conf = config_dir() + "/profiles.conf";
     power::Profiles profiles;
@@ -518,7 +543,7 @@ int main() {
         // Enchufado o con batería.
         if (t >= next_source) {
             next_source = t + 5;
-            const auto reading = power::source_from_status(platform::read_battery(battery_dir).status);
+            const auto reading = power::source_from_status(platform::read_battery_brief(battery_dir).status);
             if (source.update(t, reading) != power::PowerSource::Unknown) {
                 profile_due = true;
             }
@@ -546,7 +571,10 @@ int main() {
         // interrupciones: que no tarde en encenderse).
         bool key = false;
         bool evdev_events = false; // si llegó algo por el teclado (también soltar una tecla)
-        const int wait_ms = last_irqs >= 0 && platform::read_brightness(backlight_dir) == 0 ? 300 : 1000;
+        // Si nadie tiene el teclado en exclusiva, poll() despierta con la tecla: basta con 1 s (2 s
+        // con la pantalla apagada). Sólo si alguien lo tiene, 0,3 s para mirar las interrupciones.
+        const bool screen_off = platform::read_brightness(backlight_dir) == 0;
+        const int wait_ms = !screen_off ? 1000 : (grab_noted && last_irqs >= 0) ? 300 : 2000;
         if (!kbds.empty()) {
             std::vector<pollfd> pfds;
             for (const auto& k : kbds) {
@@ -600,7 +628,12 @@ int main() {
         }
 
         // Pantalla apagada.
-        const std::string app = launcher > 0 ? open_app(launcher) : "";
+        // La app abierta, cada 2 s (son dos lecturas de /proc; un poco de retraso no importa).
+        if (t >= next_app) {
+            next_app = t + 2;
+            cached_app = launcher > 0 ? open_app(launcher) : "";
+        }
+        const std::string app = cached_app;
         if (app != app_name) {
             say(app.empty() ? "app closed%s" : "app open: %s", app);
             app_name = app;
@@ -712,7 +745,7 @@ int main() {
                     platform::run_process({"systemctl", "--user", "stop", power::kDeskModeUnit});
                 }
             }
-            const auto b = platform::read_battery(battery_dir);
+            const auto b = platform::read_battery_brief(battery_dir);
             if (b.present && low.update(b.discharging(), b.capacity, config.low_battery_percent)) {
                 say("battery at %s %%: warning on screen, powering off in 10 s", std::to_string(b.capacity));
                 // Quieto todo lo que pinta en la pantalla (lo que ya estaba en pausa se queda
@@ -739,7 +772,7 @@ int main() {
                 bool charger = false;
                 for (int i = 0; i < kWarningSeconds && !g_stop && !charger; ++i) {
                     ::usleep(1000 * 1000);
-                    const auto now = platform::read_battery(battery_dir);
+                    const auto now = platform::read_battery_brief(battery_dir);
                     charger = now.present && !now.discharging();
                 }
                 if (charger || g_stop) {

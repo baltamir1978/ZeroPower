@@ -32,7 +32,7 @@ void test_catalog() {
         CHECK(power::find_setting(info.key) == &info);
     }
     CHECK(power::find_setting("nope") == nullptr);
-    CHECK(power::settings_in(power::Group::Hardware).size() == 10);
+    CHECK(power::settings_in(power::Group::Hardware).size() == 11);
     CHECK(power::settings_in(power::Group::Saving).size() == 6);
     CHECK(power::settings_in(power::Group::Services).size() == 7);
 
@@ -277,6 +277,17 @@ void test_meminfo() {
     CHECK(power::ram_gain_text({}, after).empty());
 }
 
+void test_irq_number() {
+    const std::string text = "           CPU0       CPU1\n"
+                             " 55:        10          2  pinctrl-bcm2835   4 Edge      tca8418\n"
+                             "IPI0:        5          1  Rescheduling interrupts\n";
+    CHECK(power::irq_number(text, "tca8418") == 55);
+    CHECK(power::irq_number(text, "nada") == -1);
+    CHECK(power::irq_number(text, "Rescheduling") == -1); // no tiene número
+    CHECK(power::sum_counts("12,0,3,4\n") == 19);
+    CHECK(power::sum_counts("") == -1);
+}
+
 void test_power_source() {
     using power::PowerSource;
     CHECK(power::source_from_status("Discharging") == PowerSource::Battery);
@@ -376,6 +387,7 @@ int main() {
     test_usb_switch();
     test_irq_count();
     test_meminfo();
+    test_irq_number();
     test_power_source();
     test_profiles();
     test_key_chars();

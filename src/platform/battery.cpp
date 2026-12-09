@@ -46,6 +46,20 @@ std::string find_battery_dir() {
     return "";
 }
 
+BatteryReading read_battery_brief(const std::string& dir) {
+    BatteryReading r;
+    if (dir.empty()) {
+        return r;
+    }
+    r.status = trimmed(dir + "/status");
+    r.present = !r.status.empty();
+    long long v = 0;
+    if (read_long(dir + "/capacity", v)) {
+        r.capacity = static_cast<int>(v);
+    }
+    return r;
+}
+
 BatteryReading read_battery(const std::string& dir) {
     BatteryReading r;
     if (dir.empty()) {
