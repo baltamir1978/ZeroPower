@@ -153,8 +153,13 @@ hub `1d6b`).
   el menú (segunda entrada; las tarjetas del menú bajan a 20 px para que quepan cinco). Viene
   apagado (`auto=0`): a quien actualice no le cambia nada. Probado en `plex`: el servicio con
   una batería de mentira (`ZEROPOWERD_BATTERY_DIR`) cambia de perfil en los dos sentidos, y la
-  pantalla en el simulador. **Sin probar en el aparato** (no contestaba): el ayudante por sudo,
-  la pantalla de la contraseña y el `status` real del medidor al enchufar.
+  pantalla en el simulador. **Probado en cpzero el mismo día** (sudo sin contraseña; Ethernet en
+  Off en los dos perfiles y 1 min de pantalla con batería, como los tenía Bruno): el medidor
+  pasa a `Charging` al enchufar y a `Discharging` al quitarlo; tras los 15 s, enchufado tarda
+  ~28 s en ponerlo todo y con batería ~35 s (arrancar o parar `lightdm` y el Bluetooth, ~14 s
+  cada uno; la CPU cambia lo primero). **Sin probar**: la pantalla de la contraseña (con sudo sin
+  contraseña no sale). El aviso «key seen only as an interrupt» del registro no era un teclado
+  cogido: `EVIOCGRAB` sobre `event3` funcionaba (sale una vez por arranque).
 
 - **0.1.9 (2-dic-2026): ideas de ZeroOptimize** (sukoshi1507, MIT; código propio). RAM libre
   (`MemAvailable`/`MemTotal`, `power::parse_meminfo`) a la derecha de la línea del interruptor USB
