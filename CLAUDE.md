@@ -135,6 +135,15 @@ hub `1d6b`).
 
 ## Estado
 
+- **0.2.1 (9-dic-2026): Battery lee en un hilo aparte** (lo prometido en
+  [#4](https://github.com/baltamir1978/ZeroPower/issues/4): a detonation se le colgaba la pantalla
+  Battery). `BatteryScreen::Sampler` busca el medidor y lee batería, USB y `/proc/meminfo` una vez
+  por segundo en su hilo; la pantalla recoge la última lectura cada 250 ms y sólo repinta si hay
+  una nueva. El hilo se comparte con `shared_ptr` y se suelta (`detach`) al salir: si una lectura
+  se queda colgada, ESC vuelve al menú igual y el hilo acaba cuando termine. Hasta la primera
+  lectura dice «Reading the battery gauge…». Probado en el simulador y en cpzero (con el lanzador
+  en pausa, la app lanzada a mano y teclas por `event3`).
+
 - **0.2.0 (9-dic-2026): perfiles de energía, enchufado y con batería.** Lo pidió Bruno («como en
   los portátiles»; Bluetooth y escritorio HDMI encendidos enchufado y apagados con batería, y
   una pantalla que pida el sudo cuando haga falta). `src/model/power_profiles` (puro, con

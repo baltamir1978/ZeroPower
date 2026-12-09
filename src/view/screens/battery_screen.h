@@ -9,6 +9,7 @@
 #include "power_logic.h"
 
 #include <array>
+#include <memory>
 #include <string>
 
 namespace screen {
@@ -18,6 +19,11 @@ namespace screen {
  * comparar un ajuste con otro), la carga y cuánto queda a ese ritmo. Abajo, los últimos
  * minutos en barras. R empieza la media de cero (tras cambiar un ajuste). En medio, la
  * posición del interruptor USB del lateral, que en Host gasta unos 90 mA más.
+ *
+ * Las lecturas (sysfs del medidor, la lista de USB, /proc/meminfo) van en un hilo aparte desde
+ * la 0.2.1: en algún aparato una se quedaba colgada y congelaba la pantalla (ZeroPower#4). La
+ * pantalla sólo pinta la última que haya llegado; si el hilo se queda atascado, ESC sigue
+ * volviendo al menú (el hilo se suelta, no se le espera).
  */
 class BatteryScreen : public BaseScreen {
 public:
@@ -30,14 +36,18 @@ protected:
 private:
     static constexpr int kBars = 60; // un minuto, una barra por segundo
 
+    // Lo que lee el hilo de fondo y recoge la pantalla (ver battery_screen.cpp).
+    struct Sampler;
+
     bool handle_key(uint32_t key);
-    void sample();
+    void take_sample(); // recoge la lectura nueva, si la hay
     void refresh();
 
     static void timer_cb(lv_timer_t* timer);
     static void theme_observer_cb(lv_observer_t* observer, lv_subject_t* subject);
 
-    std::string battery_dir_;
+    std::shared_ptr<Sampler> sampler_;
+    unsigned long last_seq_ = 0; // la última lectura recogida (0: ninguna aún)
     platform::BatteryReading reading_;
     power::CurrentAverage average_{30};
     std::array<double, kBars> history_{};

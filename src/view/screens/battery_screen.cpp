@@ -9,10 +9,15 @@
 #include "theme.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <thread>
 
 namespace screen {
 namespace {
@@ -33,13 +38,61 @@ void set_text(lv_obj_t* label, const char* text) {
 
 } // namespace
 
-BatteryScreen::BatteryScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
-    : BaseScreen(view_model, assets), battery_dir_(platform::find_battery_dir()) {
-    // En el simulador del portátil se encuentra la batería del portátil: para las capturas,
-    // ZEROPOWER_FAKE_BATTERY=1 pone números de un Cardputer.
-    if (std::getenv("ZEROPOWER_FAKE_BATTERY")) {
-        battery_dir_.clear();
+// Una lectura por segundo, en su hilo. Lo comparten el hilo y la pantalla con shared_ptr: al
+// salir de la pantalla el hilo se suelta (detach) y termina solo en cuanto acabe la lectura que
+// esté haciendo, aunque tarde; la pantalla no le espera.
+struct BatteryScreen::Sampler {
+    std::mutex mutex;
+    std::condition_variable wake;
+    bool stop = false;
+    bool want_now = false; // R: leer ya, sin esperar al segundo
+    unsigned long seq = 0;
+    platform::BatteryReading reading;
+    power::UsbSwitch usb = power::UsbSwitch::Unknown;
+    power::MemInfo memory;
+
+    static void run(std::shared_ptr<Sampler> self) {
+        // En el simulador del portátil se encuentra la batería del portátil: para las capturas,
+        // ZEROPOWER_FAKE_BATTERY=1 pone números de un Cardputer.
+        const bool fake = std::getenv("ZEROPOWER_FAKE_BATTERY") != nullptr;
+        const std::string dir = fake ? std::string() : platform::find_battery_dir();
+        int tick = 0;
+        for (;;) {
+            std::vector<std::string> vendors;
+            const bool bus = platform::read_usb_vendors(vendors);
+            const power::UsbSwitch usb = fake ? power::UsbSwitch::Host : power::usb_switch_state(bus, vendors);
+            const power::MemInfo memory = power::parse_meminfo(platform::read_text_file("/proc/meminfo"));
+            platform::BatteryReading reading;
+            if (dir.empty()) {
+                // Simulador: unos números que se mueven, para ver la pantalla.
+                ++tick;
+                reading.present = true;
+                reading.status = "Discharging";
+                reading.capacity = 82;
+                reading.voltage_v = 3.98;
+                reading.current_ma = 300 + 40 * std::sin(tick / 3.0) + (tick % 7) * 6;
+                reading.charge_mah = 1281;
+                reading.charge_full_mah = 1750;
+            } else {
+                reading = platform::read_battery(dir);
+            }
+            std::unique_lock<std::mutex> lock(self->mutex);
+            self->reading = reading;
+            self->usb = usb;
+            self->memory = memory;
+            ++self->seq;
+            self->wake.wait_for(lock, std::chrono::seconds(1), [&] { return self->stop || self->want_now; });
+            if (self->stop) {
+                return;
+            }
+            self->want_now = false;
+        }
     }
+};
+
+BatteryScreen::BatteryScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
+    : BaseScreen(view_model, assets), sampler_(std::make_shared<Sampler>()) {
+    std::thread(Sampler::run, sampler_).detach();
     init();
     this->view_model().set_page_handlers(this, [this](uint32_t key) { return handle_key(key); },
                                          []() { return false; });
@@ -50,6 +103,11 @@ BatteryScreen::~BatteryScreen() {
     if (timer_) {
         lv_timer_delete(timer_);
     }
+    {
+        std::lock_guard<std::mutex> lock(sampler_->mutex);
+        sampler_->stop = true;
+    }
+    sampler_->wake.notify_all();
 }
 
 void BatteryScreen::build_content(lv_obj_t* content) {
@@ -106,8 +164,8 @@ void BatteryScreen::build_content(lv_obj_t* content) {
     lv_label_set_text(hint_, "Last minute   ·   R restart average   ·   ESC back");
 
     lv_subject_add_observer_obj(view_model().dark_mode_subject(), theme_observer_cb, content, this);
-    timer_ = lv_timer_create(timer_cb, 1000, this);
-    sample();
+    // Cada cuarto de segundo se mira si el hilo ha dejado una lectura nueva (una por segundo).
+    timer_ = lv_timer_create(timer_cb, 250, this);
     refresh();
 }
 
@@ -115,32 +173,27 @@ bool BatteryScreen::handle_key(uint32_t key) {
     if (key == 'r' || key == 'R') {
         average_.clear();
         history_count_ = 0;
-        sample();
+        {
+            std::lock_guard<std::mutex> lock(sampler_->mutex);
+            sampler_->want_now = true;
+        }
+        sampler_->wake.notify_all();
         refresh();
         return true;
     }
     return false;
 }
 
-void BatteryScreen::sample() {
-    std::vector<std::string> vendors;
-    const bool bus = platform::read_usb_vendors(vendors);
-    usb_switch_ = std::getenv("ZEROPOWER_FAKE_BATTERY") ? power::UsbSwitch::Host
-                                                        : power::usb_switch_state(bus, vendors);
-    memory_ = power::parse_meminfo(platform::read_text_file("/proc/meminfo"));
-    if (battery_dir_.empty()) {
-        // Simulador: unos números que se mueven, para ver la pantalla.
-        static int tick = 0;
-        ++tick;
-        reading_.present = true;
-        reading_.status = "Discharging";
-        reading_.capacity = 82;
-        reading_.voltage_v = 3.98;
-        reading_.current_ma = 300 + 40 * std::sin(tick / 3.0) + (tick % 7) * 6;
-        reading_.charge_mah = 1281;
-        reading_.charge_full_mah = 1750;
-    } else {
-        reading_ = platform::read_battery(battery_dir_);
+void BatteryScreen::take_sample() {
+    {
+        std::lock_guard<std::mutex> lock(sampler_->mutex);
+        if (sampler_->seq == last_seq_) {
+            return; // nada nuevo
+        }
+        last_seq_ = sampler_->seq;
+        reading_ = sampler_->reading;
+        usb_switch_ = sampler_->usb;
+        memory_ = sampler_->memory;
     }
     if (!reading_.present) {
         return;
@@ -163,7 +216,8 @@ void BatteryScreen::refresh() {
 
     if (!reading_.present) {
         set_text(big_, "—");
-        set_text(caption_, "No battery gauge found");
+        // Hasta la primera lectura del hilo no se sabe nada (si tarda, es que el sistema va lento).
+        set_text(caption_, last_seq_ == 0 ? "Reading the battery gauge…" : "No battery gauge found");
         for (auto* line : lines_) {
             set_text(line, "");
         }
@@ -255,8 +309,11 @@ void BatteryScreen::refresh() {
 void BatteryScreen::timer_cb(lv_timer_t* timer) {
     auto* screen = static_cast<BatteryScreen*>(lv_timer_get_user_data(timer));
     if (screen) {
-        screen->sample();
-        screen->refresh();
+        const unsigned long before = screen->last_seq_;
+        screen->take_sample();
+        if (screen->last_seq_ != before) {
+            screen->refresh();
+        }
     }
 }
 
