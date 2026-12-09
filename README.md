@@ -179,6 +179,7 @@ máximo):
    partición pequeña (`bootfs`, en FAT: se abre en Windows, macOS y Linux) edita `config.txt` y
    borra el bloque del final, desde la línea `# ZeroPower tuning: …` hasta `# ZeroPower end`,
    ambas incluidas. Guarda, expulsa la tarjeta y vuelve a ponerla. ZeroPower lo verá como *Stock*.
+
 ## El interruptor USB del lateral
 
 El interruptor del lateral izquierdo (*Host* / *Slave*) no se puede mover por software, pero
