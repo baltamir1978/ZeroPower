@@ -24,7 +24,7 @@ namespace {
 
 constexpr int32_t kW = view::kScreenWidth;
 constexpr int32_t kMargin = 6;
-constexpr int32_t kRowH = 17;
+constexpr int32_t kRowH = 22; // desde la 0.2.2: letra más grande y menos filas
 // Barra de desplazamiento, a la derecha de las filas, cuando no caben todas.
 constexpr int32_t kBarW = 3;
 constexpr int32_t kBarGap = 3;
@@ -128,9 +128,9 @@ SettingsScreen::~SettingsScreen() {
 
 void SettingsScreen::build_content(lv_obj_t* content) {
     lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
-    const lv_font_t* title_font = assets().load_standard_font(13);
-    const lv_font_t* value_font = assets().load_standard_font(13, app::StandardFontWeight::Regular);
-    const lv_font_t* small = assets().load_standard_font(11, app::StandardFontWeight::Regular);
+    const lv_font_t* title_font = assets().load_standard_font(16);
+    const lv_font_t* value_font = assets().load_standard_font(15, app::StandardFontWeight::Regular);
+    const lv_font_t* small = assets().load_standard_font(13, app::StandardFontWeight::Regular);
 
     const int n = static_cast<int>(settings_.size());
     const int visible = n < kMaxRows ? n : kMaxRows;
@@ -141,22 +141,22 @@ void SettingsScreen::build_content(lv_obj_t* content) {
         lv_obj_remove_style_all(box);
         lv_obj_set_size(box, row_w, kRowH);
         lv_obj_set_pos(box, kMargin, kTop + i * kRowH);
-        lv_obj_set_style_radius(box, 3, 0);
+        lv_obj_set_style_radius(box, 6, 0);
         lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
         row_boxes_[i] = box;
 
         row_titles_[i] = lv_label_create(box);
         lv_obj_set_style_text_font(row_titles_[i], title_font ? title_font : &lv_font_montserrat_12, 0);
-        lv_obj_align(row_titles_[i], LV_ALIGN_LEFT_MID, 5, 0);
+        lv_obj_align(row_titles_[i], LV_ALIGN_LEFT_MID, 8, 0);
 
         row_values_[i] = lv_label_create(box);
         lv_obj_set_style_text_font(row_values_[i], value_font ? value_font : &lv_font_montserrat_12, 0);
-        lv_obj_align(row_values_[i], LV_ALIGN_RIGHT_MID, -5, 0);
+        lv_obj_align(row_values_[i], LV_ALIGN_RIGHT_MID, -8, 0);
 
         // Interruptor: pista gris o verde y botón blanco, sin animación (se repinta lo justo).
         auto* sw = lv_switch_create(box);
-        lv_obj_set_size(sw, 28, 14);
-        lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -5, 0);
+        lv_obj_set_size(sw, 36, 18);
+        lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -8, 0);
         lv_obj_remove_flag(sw, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_anim_duration(sw, 0, 0);
         lv_obj_set_style_bg_color(sw, lv_color_hex(0x8E8E93), LV_PART_MAIN);
@@ -184,20 +184,14 @@ void SettingsScreen::build_content(lv_obj_t* content) {
         lv_obj_set_style_bg_opa(scroll_thumb_, LV_OPA_COVER, 0);
     }
 
-    hint_ = lv_label_create(content);
-    lv_obj_set_style_text_font(hint_, small ? small : &lv_font_montserrat_12, 0);
-    lv_label_set_long_mode(hint_, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(hint_, kW - 2 * kMargin - 6);
-    // Justo debajo de la última fila que se ve, con las líneas un poco juntas: con dos líneas
-    // tiene que caber encima de la línea de estado.
-    lv_obj_set_style_text_line_space(hint_, -2, 0);
-    lv_obj_set_pos(hint_, kMargin + 3, kTop + visible * kRowH + 1);
-
+    // Una sola línea abajo (desde la 0.2.2): lo que hace el ajuste elegido, desplazándose si no
+    // cabe, o el estado cuando hay algo que decir (aplicando, confirmar, un error).
+    hint_ = nullptr;
     status_ = lv_label_create(content);
     lv_obj_set_style_text_font(status_, small ? small : &lv_font_montserrat_12, 0);
-    lv_label_set_long_mode(status_, LV_LABEL_LONG_CLIP);
+    lv_label_set_long_mode(status_, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_width(status_, kW - 2 * kMargin - 6);
-    lv_obj_align(status_, LV_ALIGN_BOTTOM_LEFT, kMargin + 3, -2);
+    lv_obj_align(status_, LV_ALIGN_BOTTOM_LEFT, kMargin + 3, -4);
 
     // La contraseña: tapa la lista entera mientras se pide.
     prompt_ = lv_obj_create(content);
@@ -308,15 +302,19 @@ bool SettingsScreen::handle_key(uint32_t key) {
         case LV_KEY_UP:
         case 'f':
         case 'F':
-            row_ = (row_ + n - 1) % n;
-            confirm_key_.clear();
-            break;
         case LV_KEY_DOWN:
         case 'x':
-        case 'X':
-            row_ = (row_ + 1) % n;
+        case 'X': {
+            const bool up = key == LV_KEY_UP || key == 'f' || key == 'F';
+            row_ = (row_ + (up ? n - 1 : 1)) % n;
             confirm_key_.clear();
+            if (!busy_) {
+                // Otra fila: la línea de abajo vuelve a explicar el ajuste.
+                std::lock_guard<std::mutex> lock(mutex_);
+                message_.clear();
+            }
             break;
+        }
         case LV_KEY_LEFT:
         case 'z':
         case 'Z':
@@ -669,10 +667,10 @@ void SettingsScreen::refresh() {
                                     selected ? colors.background : (dim ? colors.text_disabled : colors.text), 0);
     }
 
+    std::string hint;
     if (!settings_.empty()) {
         const power::SettingInfo& info = *settings_[static_cast<std::size_t>(row_)];
-        set_text(hint_, info.needs_reboot ? std::string(info.hint) + " Needs restart." : std::string(info.hint));
-        lv_obj_set_style_text_color(hint_, colors.text_disabled, 0);
+        hint = info.needs_reboot ? std::string(info.hint) + " Needs restart." : std::string(info.hint);
     }
 
     std::string status;
@@ -698,7 +696,7 @@ void SettingsScreen::refresh() {
         status = message;
         status_color = message_error ? kErrorColor : colors.text_disabled;
     } else {
-        status = control_.simulated() ? "Simulated system (no helper)" : "F/X choose   ENTER switch / apply";
+        status = hint;
     }
     set_text(status_, status);
     lv_obj_set_style_text_color(status_, status_color, 0);

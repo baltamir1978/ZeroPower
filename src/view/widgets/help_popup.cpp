@@ -23,7 +23,7 @@ struct HelpRow {
 
 // Las flechas valen con o sin Fn: F, X, Z y C son las teclas que las llevan pintadas.
 constexpr std::array<HelpRow, 4> kHomeRows = {{
-    {"F / X", "Move"},
+    {"F X Z C", "Move around the grid"},
     {"ENTER", "Open"},
     {"T", "Light / dark"},
     {"HOLD ESC", "Exit"},
@@ -64,9 +64,11 @@ HelpPage help_page_for(model::AppPage page) {
             return {"BATTERY", kBatteryRows.data(), kBatteryRows.size()};
         case model::AppPage::Profiles:
             return {"PROFILES", kProfilesRows.data(), kProfilesRows.size()};
-        case model::AppPage::Hardware:
-        case model::AppPage::Services:
         case model::AppPage::Saving:
+        case model::AppPage::Network:
+        case model::AppPage::Ports:
+        case model::AppPage::Cpu:
+        case model::AppPage::System:
         case model::AppPage::Danger:
             return {"SETTINGS", kSettingsRows.data(), kSettingsRows.size()};
         case model::AppPage::Home:

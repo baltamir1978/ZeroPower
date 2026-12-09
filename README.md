@@ -54,11 +54,15 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   sorpresa, reiniciar o dejar sin corriente un Cap. Si sudo pide contraseña, `zeropowerd` la
   pide en la pantalla en cuanto está encendida (con el teclado en exclusiva, para que lo tecleado
   no llegue a la app que haya debajo; `ESC` lo deja para otra vez; no se guarda). Viene apagado.
-- **Hardware**:
+- **Network** (Wi-Fi, Tailscale, Bluetooth, Ethernet):
+  - **Wi-Fi**: encendido o apagado (sin red, ni tienda, ni acceso remoto: pide confirmar).
+  - **Tailscale** (pide confirmar).
+  - **Bluetooth**: radio y servicio.
   - **USB Ethernet**: *On*, *Auto-suspend* (el chip duerme si no hay cable: ~100 mA menos) u
     *Off* (desactivado).
-  - **Wi-Fi**: encendido o apagado (sin red, ni tienda, ni acceso remoto: pide confirmar).
-  - **Bluetooth**: radio y servicio.
+  - **Avahi (.local)**: el nombre `equipo.local` en la red; sin él, se entra por la IP.
+  - **NFS client**: `rpcbind` y `nfs-blkmap`, para carpetas compartidas por red.
+- **Ports** (escritorio HDMI, salidas de 5 V y LED):
   - **HDMI desktop**: el escritorio para una pantalla HDMI (`lightdm`); apagado libera RAM y
     CPU. El lanzador no depende de él. Mientras está apagado, ZeroPower deja una regla de
     polkit (`/etc/polkit-1/rules.d/50-zeropower-network.rules`) para que el lanzador pueda
@@ -68,6 +72,21 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   - **Desk Mode unplug** (sólo con [Desk Mode](https://github.com/InstantComet/cz-desk-mode)):
     cierra su escritorio HDMI cuando el HDMI lleva 1, 5, 15 o 30 minutos desconectado (~55 MB
     de RAM). Lo que no se haya guardado en él se pierde: por defecto, *Keep desktop*.
+  - **Grove 5V** y **GPIO 5V**: los 5 V del puerto Grove y de los pines GPIO (para los Caps).
+    Al arrancar están apagados; una app para un Cap puede encender el de GPIO por su cuenta.
+    Si se encienden aquí, se quedan encendidos también tras reiniciar. Sin nada enchufado
+    gastan ~3 mA cada uno.
+  - **Status LED**: el LED verde de actividad del módulo CM0 (~4 mA).
+- **CPU** (velocidad, governor y memoria de la GPU):
+  - **CPU max speed**: 1000 (de fábrica), 800 o 600 MHz; 1100 y 1200 sólo con un overclock
+    (*CPU tuning*). Vale ya mismo y tras reiniciar (desde la 0.2.2 va por `cpufreq`, con
+    `/etc/tmpfiles.d/zeropower-cpumax.conf`; antes era `arm_freq` en `config.txt` y al actualizar
+    se pasa solo). Las apps van más lentas, pero los ratos de mucho trabajo gastan menos.
+  - **CPU governor** (desde la 0.2.2): cómo elige la CPU su velocidad. *On demand* (de fábrica)
+    sube rápido; *Conservative* sube poco a poco (gasta menos con trabajo ligero); *Schedutil*
+    la decide el planificador; *Powersave* se queda en la mínima y *Performance* en la máxima.
+    En reposo no cambia nada (medido: la CPU ya está a 600 MHz y dormida). Vale ya mismo y tras
+    reiniciar (`/etc/tmpfiles.d/zeropower-governor.conf`).
   - **GPU memory**: la RAM que se reserva para el firmware de la GPU. La pantalla interna es
     un panel SPI que no la usa, pero la cámara y el vídeo sí (probado en el aparato):
 
@@ -78,24 +97,7 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     | 64 MB (de fábrica) | — | sí | sí |
 
     Vale tras reiniciar (la pista lo dice: *Needs restart*); es el único ajuste que lo necesita.
-  - **CPU max speed**: 1000 (de fábrica), 800 o 600 MHz; 1100 y 1200 sólo con un overclock
-    (*CPU tuning*). Vale ya mismo y tras reiniciar (desde la 0.2.2 va por `cpufreq`, con
-    `/etc/tmpfiles.d/zeropower-cpumax.conf`; antes era `arm_freq` en `config.txt` y al actualizar
-    se pasa solo). Las apps van más lentas, pero los ratos de mucho trabajo gastan menos.
-  - **CPU governor** (desde la 0.2.2): cómo elige la CPU su velocidad. *On demand* (de fábrica)
-    sube rápido; *Conservative* sube poco a poco (gasta menos con trabajo ligero); *Schedutil*
-    la decide el planificador; *Powersave* se queda en la mínima y *Performance* en la máxima.
-    En reposo no cambia nada (medido: la CPU ya está a 600 MHz y dormida). Vale ya mismo y tras
-    reiniciar (`/etc/tmpfiles.d/zeropower-governor.conf`).
-  - **Status LED**: el LED verde de actividad del módulo CM0 (~4 mA).
-  - **Grove 5V** y **GPIO 5V**: los 5 V del puerto Grove y de los pines GPIO (para los Caps).
-    Al arrancar están apagados; una app para un Cap puede encender el de GPIO por su cuenta.
-    Si se encienden aquí, se quedan encendidos también tras reiniciar. Sin nada enchufado
-    gastan ~3 mA cada uno.
-- **Services**, cada uno con su interruptor:
-  - **Tailscale** (pide confirmar).
-  - **NFS client**: `rpcbind` y `nfs-blkmap`, para carpetas compartidas por red.
-  - **Avahi (.local)**: el nombre `equipo.local` en la red; sin él, se entra por la IP.
+- **System** (servicios de fondo y la tarjeta SD):
   - **Daily apt updates**: los temporizadores `apt-daily` y `apt-daily-upgrade`; `apt` a mano
     sigue funcionando.
   - **Man page index**: el temporizador diario de `man-db`.
@@ -105,16 +107,7 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     5 s (de fábrica) o cada 60 s (`commit=60` en la raíz, en `/etc/fstab` y al momento). Menos
     escrituras y menos veces que despierta la tarjeta; si se cuelga o se quita la batería, se
     puede perder el último minuto.
-- **Power saving** (lo hace el servicio `zeropowerd`):
-  - **Sleep sound card**: con la pantalla apagada, aparca el audio del lanzador para que
-    duerman la tarjeta de sonido y el amplificador (~40 mA).
-  - **Pause launcher**: con la pantalla apagada, pausa el lanzador, que no deja de repintar
-    (~30 mA). Una tecla lo despierta. Si hay una app abierta no pausa nada.
-  - **Saver delay**: cuánto tiene que llevar apagada la pantalla para los dos anteriores (3–60 s).
-  - **Quiet launcher**: el lanzador sin sonido de teclas, siempre.
-  - **Low battery off**: apaga ordenadamente al 5, 8, 10 o 15 % (tres lecturas seguidas). Antes
-    pone un aviso en la pantalla («Battery empty — Switching off…») durante 10 s: si en ese
-    rato se enchufa el cargador, no apaga. Al terminar de apagarse la pantalla se queda negra.
+- **Sleep** (lo hace el servicio `zeropowerd`):
   - **Deep sleep** (desde la 0.2.2): con batería, la pantalla apagada y ninguna app abierta
     durante 10, 20, 30 o 60 minutos, apaga el Wi-Fi y Tailscale (unos 40 mA). Una tecla, encender
     la pantalla, abrir una app o enchufar el cargador los vuelven a encender (tarda unos
@@ -125,7 +118,15 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     sin tocar una tecla, la apaga el propio servicio; la siguiente tecla la enciende. Es la red
     de seguridad para cuando el lanzador no la apaga (también dentro de las apps: si ves vídeos
     largos sin tocar nada, súbelo o ponlo en *Never*).
-
+  - **Pause launcher**: con la pantalla apagada, pausa el lanzador, que no deja de repintar
+    (~30 mA). Una tecla lo despierta. Si hay una app abierta no pausa nada.
+  - **Sleep sound card**: con la pantalla apagada, aparca el audio del lanzador para que
+    duerman la tarjeta de sonido y el amplificador (~40 mA).
+  - **Saver delay**: cuánto tiene que llevar apagada la pantalla para los dos anteriores (3–60 s).
+  - **Quiet launcher**: el lanzador sin sonido de teclas, siempre.
+  - **Low battery off**: apaga ordenadamente al 5, 8, 10 o 15 % (tres lecturas seguidas). Antes
+    pone un aviso en la pantalla («Battery empty — Switching off…») durante 10 s: si en ese
+    rato se enchufa el cargador, no apaga. Al terminar de apagarse la pantalla se queda negra.
 - **Danger Zone** (desde la 0.2.2, en rojo en el menú): **CPU tuning**, undervolt u overclock.
   Bajo tu responsabilidad: lee [Danger Zone](#danger-zone-undervolt-y-overclock) antes de tocarlo.
 
@@ -134,8 +135,8 @@ Cada ajuste se queda puesto en el propio sistema (servicios desactivados, una re
 volver a aplicarlo. Tres segundos después de cada cambio, la línea de abajo dice **cuánta RAM
 ha liberado** (o gastado): «Bluetooth: On · RAM free -8 MB».
 
-**Volver a fábrica**: en *Hardware* o *Services*, `R` dos veces devuelve todos los ajustes del
-sistema a como estaban antes de ZeroPower, sin desinstalarla. Las opciones de *Power saving* no
+**Volver a fábrica**: en *Network*, *Ports*, *CPU*, *System* o *Danger*, `R` dos veces devuelve todos los ajustes del
+sistema a como estaban antes de ZeroPower, sin desinstalarla. Las opciones de *Sleep* no
 cambian. **Al desinstalar ZeroPower, también vuelve todo a como estaba.**
 
 
@@ -172,7 +173,7 @@ máximo):
 
 **Deshacerlo:**
 
-1. Si arranca: *Danger Zone* → *CPU tuning* → *Stock* y reiniciar, o `R` dos veces en Hardware
+1. Si arranca: *Danger Zone* → *CPU tuning* → *Stock* y reiniciar, o `R` dos veces en Network, Ports, CPU o System
    (vuelve **todo** a fábrica), o desinstalar ZeroPower. Por SSH:
    `sudo /usr/lib/zeropower/zeropower-helper set cpu_tuning stock && sudo reboot`.
 2. **Si no arranca o se cuelga**: apágalo, saca la tarjeta SD y ponla en un ordenador. En la
@@ -202,13 +203,13 @@ UART: LoRa, GPS, CC1101, NFC…) funcionan igual. ZeroPower lo enseña en la pan
 |---|---|---|
 | Todas | `Fn`+`H` · `Fn`+`J` · `T` | Ayuda · captura · claro/oscuro |
 | | `Esc` / mantener `Esc` | Atrás / salir |
-| Menú | `F` / `X` · `ENTER` | Elegir · abrir |
+| Menú (rejilla de 4×2) | `F` `X` `Z` `C` · `ENTER` | Moverse por los iconos · abrir |
 | Ajustes | `F` / `X` | Elegir ajuste |
 | | `ENTER` (o `Z` / `C`) en un interruptor | Encender / apagar al momento (Wi-Fi y Tailscale piden pulsar otra vez para apagar) |
 | | `Z` / `C` en uno de varias opciones | Elegir valor (queda marcado con `•`) |
 | | `ENTER` | Aplicar el valor elegido (sin elegir, pasa al siguiente) |
 | | `Esc` | Descartar lo elegido / volver |
-| | `R` dos veces (Hardware, Services) | Todos los ajustes del sistema a como venían de fábrica |
+| | `R` dos veces (Network, Ports, CPU, System) | Todos los ajustes del sistema a como venían de fábrica |
 | Contraseña | letras, `Shift`, `Sym` · `ENTER` · `Esc` | Escribirla · confirmar · no cambiar nada |
 | Battery | `R` | Empezar la media de cero |
 

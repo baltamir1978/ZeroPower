@@ -16,14 +16,18 @@ const char* title_for_page(model::AppPage page) {
     switch (page) {
         case model::AppPage::Battery:
             return "Battery";
-        case model::AppPage::Hardware:
-            return "Hardware";
-        case model::AppPage::Services:
-            return "Services";
-        case model::AppPage::Saving:
-            return "Power saving";
         case model::AppPage::Profiles:
             return "Profiles";
+        case model::AppPage::Saving:
+            return "Sleep";
+        case model::AppPage::Network:
+            return "Network";
+        case model::AppPage::Ports:
+            return "Ports";
+        case model::AppPage::Cpu:
+            return "CPU";
+        case model::AppPage::System:
+            return "System";
         case model::AppPage::Danger:
             return "Danger Zone";
         case model::AppPage::Home:
@@ -84,21 +88,12 @@ model::AppPage BaseViewModel::current_page() const {
 }
 
 model::AppPage BaseViewModel::page_for_menu(int index) {
-    switch (index) {
-        case 0:
-            return model::AppPage::Battery;
-        case 1:
-            return model::AppPage::Profiles;
-        case 2:
-            return model::AppPage::Hardware;
-        case 3:
-            return model::AppPage::Services;
-        case 4:
-            return model::AppPage::Saving;
-        case 5:
-        default:
-            return model::AppPage::Danger;
-    }
+    // El orden de la rejilla del menú (HomeScreen::kEntries), por filas.
+    static constexpr model::AppPage kPages[kMenuCount] = {
+        model::AppPage::Battery, model::AppPage::Profiles, model::AppPage::Saving, model::AppPage::Network,
+        model::AppPage::Ports,   model::AppPage::Cpu,      model::AppPage::System, model::AppPage::Danger,
+    };
+    return kPages[index >= 0 && index < kMenuCount ? index : 0];
 }
 
 void BaseViewModel::go_to(model::AppPage page) {
@@ -147,23 +142,25 @@ bool BaseViewModel::handle_key(uint32_t key) {
     }
 
     switch (key) {
-        // Las flechas llevan pintadas F/Z/X/C y llegan también como letras (con o sin Fn).
-        // En un menú vertical las de los lados también mueven (arriba/abajo).
-        case LV_KEY_UP:
+        // Las flechas llevan pintadas F/Z/X/C y llegan también como letras (con o sin Fn). En la
+        // rejilla, Z/C van a los lados (pasando de una fila a la otra) y F/X arriba y abajo.
         case LV_KEY_LEFT:
-        case 'f':
-        case 'F':
         case 'z':
         case 'Z':
             move_selection(-1);
             return true;
-        case LV_KEY_DOWN:
         case LV_KEY_RIGHT:
-        case 'x':
-        case 'X':
         case 'c':
         case 'C':
             move_selection(1);
+            return true;
+        case LV_KEY_UP:
+        case 'f':
+        case 'F':
+        case LV_KEY_DOWN:
+        case 'x':
+        case 'X':
+            move_selection(menu_index_subject_.value() < kMenuColumns ? kMenuColumns : -kMenuColumns);
             return true;
         case LV_KEY_ENTER:
         case '\r':

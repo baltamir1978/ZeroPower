@@ -32,10 +32,13 @@ void test_catalog() {
         CHECK(power::find_setting(info.key) == &info);
     }
     CHECK(power::find_setting("nope") == nullptr);
-    CHECK(power::settings_in(power::Group::Hardware).size() == 11);
-    CHECK(power::settings_in(power::Group::Danger).size() == 1);
+    CHECK(power::settings_in(power::Group::Network).size() == 6);
+    CHECK(power::settings_in(power::Group::Ports).size() == 5);
+    CHECK(power::settings_in(power::Group::Cpu).size() == 3);
+    CHECK(power::settings_in(power::Group::System).size() == 5);
     CHECK(power::settings_in(power::Group::Saving).size() == 7);
-    CHECK(power::settings_in(power::Group::Services).size() == 8);
+    CHECK(power::settings_in(power::Group::Danger).size() == 1);
+    CHECK(power::all_settings().size() == 27);
 
     const auto* eth = power::find_setting("ethernet");
     CHECK(eth && power::step_option(*eth, "on", 1) == "auto");

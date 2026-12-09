@@ -63,20 +63,26 @@ void ScreenManager::show_page(model::AppPage page) {
         case model::AppPage::Battery:
             next = std::make_unique<screen::BatteryScreen>(view_model_, assets_);
             break;
-        case model::AppPage::Hardware:
-            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Hardware);
-            break;
-        case model::AppPage::Services:
-            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Services);
-            break;
         case model::AppPage::Profiles:
             next = std::make_unique<screen::ProfilesScreen>(view_model_, assets_);
             break;
-        case model::AppPage::Danger:
-            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Danger);
-            break;
         case model::AppPage::Saving:
             next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Saving);
+            break;
+        case model::AppPage::Network:
+            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Network);
+            break;
+        case model::AppPage::Ports:
+            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Ports);
+            break;
+        case model::AppPage::Cpu:
+            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Cpu);
+            break;
+        case model::AppPage::System:
+            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::System);
+            break;
+        case model::AppPage::Danger:
+            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Danger);
             break;
         case model::AppPage::Home:
         default:

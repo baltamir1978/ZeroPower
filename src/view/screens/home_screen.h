@@ -11,7 +11,7 @@
 namespace screen {
 
 /**
- * El menú: batería y las tres listas de ajustes.
+ * El menú: una rejilla de 4×2 con un icono de color por apartado (como el lanzador).
  * resaltada la lleva el viewmodel (`menu_index`); ENTER entra en ella.
  */
 class HomeScreen : public BaseScreen {
@@ -27,10 +27,9 @@ private:
     static void refresh_observer(lv_observer_t* observer, lv_subject_t* subject);
 
     static constexpr std::size_t kMenuEntries = viewmodel::BaseViewModel::kMenuCount;
-    std::array<lv_obj_t*, kMenuEntries> cards_{};
+    std::array<lv_obj_t*, kMenuEntries> cells_{};
+    std::array<lv_obj_t*, kMenuEntries> tiles_{}; // el cuadrado de color con el icono
     std::array<lv_obj_t*, kMenuEntries> names_{};
-    std::array<lv_obj_t*, kMenuEntries> subtitles_{};
-    lv_obj_t* hint_{nullptr};
 };
 
 } // namespace screen

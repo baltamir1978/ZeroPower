@@ -29,7 +29,7 @@ protected:
     void build_content(lv_obj_t* content) override;
 
 private:
-    static constexpr int kMaxRows = 5;
+    static constexpr int kMaxRows = 4;
 
     bool handle_key(uint32_t key);
     void save();

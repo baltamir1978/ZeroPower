@@ -22,7 +22,8 @@ namespace viewmodel {
 class BaseViewModel {
 public:
     // Entradas del menú Home, en orden de aparición.
-    static constexpr int kMenuCount = 6;
+    static constexpr int kMenuCount = 8;
+    static constexpr int kMenuColumns = 4; // la rejilla del menú: 4×2
 
     BaseViewModel();
     ~BaseViewModel();

@@ -23,13 +23,13 @@ namespace fs = std::filesystem;
 
 constexpr int32_t kW = view::kScreenWidth;
 constexpr int32_t kMargin = 6;
-constexpr int32_t kRowH = 17;
-constexpr int32_t kHeaderH = 14;
+constexpr int32_t kRowH = 23;
+constexpr int32_t kHeaderH = 17;
 constexpr int32_t kTop = 2;
 constexpr int32_t kBarW = 3;
 constexpr int32_t kBarGap = 3;
 // Las dos columnas de valores, a la derecha de cada fila (x dentro de la fila).
-constexpr int32_t kColW = 62;
+constexpr int32_t kColW = 66;
 constexpr int32_t kBatteryX = -4;            // desde la derecha
 constexpr int32_t kPluggedX = -4 - kColW - 4; // desde la derecha
 
@@ -78,6 +78,9 @@ std::string short_label(const std::string& key, const std::string& value) {
     if (label == "Performance") {
         return "Perform.";
     }
+    if (label == "On demand") {
+        return "Demand";
+    }
     return label;
 }
 
@@ -104,9 +107,9 @@ int ProfilesScreen::row_count() const {
 
 void ProfilesScreen::build_content(lv_obj_t* content) {
     lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
-    const lv_font_t* title_font = assets().load_standard_font(13);
-    const lv_font_t* value_font = assets().load_standard_font(12, app::StandardFontWeight::Regular);
-    const lv_font_t* small = assets().load_standard_font(11, app::StandardFontWeight::Regular);
+    const lv_font_t* title_font = assets().load_standard_font(15);
+    const lv_font_t* value_font = assets().load_standard_font(13, app::StandardFontWeight::Regular);
+    const lv_font_t* small = assets().load_standard_font(13, app::StandardFontWeight::Regular);
     const lv_font_t* fallback = &lv_font_montserrat_12;
 
     const int32_t row_w = kW - 2 * kMargin - kBarW - kBarGap;
@@ -131,13 +134,13 @@ void ProfilesScreen::build_content(lv_obj_t* content) {
         lv_obj_remove_style_all(box);
         lv_obj_set_size(box, row_w, kRowH);
         lv_obj_set_pos(box, kMargin, kTop + kHeaderH + i * kRowH);
-        lv_obj_set_style_radius(box, 3, 0);
+        lv_obj_set_style_radius(box, 6, 0);
         lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
         row_boxes_[i] = box;
 
         row_titles_[i] = lv_label_create(box);
         lv_obj_set_style_text_font(row_titles_[i], title_font ? title_font : fallback, 0);
-        lv_obj_align(row_titles_[i], LV_ALIGN_LEFT_MID, 5, 0);
+        lv_obj_align(row_titles_[i], LV_ALIGN_LEFT_MID, 8, 0);
 
         row_plugged_[i] = lv_label_create(box);
         row_battery_[i] = lv_label_create(box);
@@ -153,7 +156,7 @@ void ProfilesScreen::build_content(lv_obj_t* content) {
 
     // El interruptor de «Auto profiles» (en la fila que la enseñe), como los de las listas.
     auto_switch_ = lv_switch_create(content);
-    lv_obj_set_size(auto_switch_, 28, 14);
+    lv_obj_set_size(auto_switch_, 36, 18);
     lv_obj_remove_flag(auto_switch_, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_anim_duration(auto_switch_, 0, 0);
     lv_obj_set_style_bg_color(auto_switch_, lv_color_hex(0x8E8E93), LV_PART_MAIN);
@@ -176,17 +179,14 @@ void ProfilesScreen::build_content(lv_obj_t* content) {
     lv_obj_set_style_radius(scroll_thumb_, kBarW / 2 + 1, 0);
     lv_obj_set_style_bg_opa(scroll_thumb_, LV_OPA_COVER, 0);
 
-    hint_ = lv_label_create(content);
-    lv_obj_set_style_text_font(hint_, small ? small : fallback, 0);
-    lv_label_set_long_mode(hint_, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(hint_, kW - 2 * kMargin - 6, 14); // una línea: debajo va la de estado
-    lv_obj_set_pos(hint_, kMargin + 3, kTop + kHeaderH + kMaxRows * kRowH + 2);
-
+    // Una sola línea abajo: lo que hace la fila elegida (desplazándose si no cabe) o el aviso de
+    // que se ha guardado.
+    hint_ = nullptr;
     status_ = lv_label_create(content);
     lv_obj_set_style_text_font(status_, small ? small : fallback, 0);
-    lv_label_set_long_mode(status_, LV_LABEL_LONG_CLIP);
+    lv_label_set_long_mode(status_, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_obj_set_width(status_, kW - 2 * kMargin - 6);
-    lv_obj_align(status_, LV_ALIGN_BOTTOM_LEFT, kMargin + 3, -2);
+    lv_obj_align(status_, LV_ALIGN_BOTTOM_LEFT, kMargin + 3, -4);
 
     lv_subject_add_observer_obj(view_model().dark_mode_subject(), theme_observer_cb, content, this);
     timer_ = lv_timer_create(timer_cb, 500, this); // el modo de ahora, que escribe el servicio
@@ -200,11 +200,13 @@ bool ProfilesScreen::handle_key(uint32_t key) {
         case 'f':
         case 'F':
             row_ = (row_ + n - 1) % n;
+            message_.clear();
             break;
         case LV_KEY_DOWN:
         case 'x':
         case 'X':
             row_ = (row_ + 1) % n;
+            message_.clear();
             break;
         case LV_KEY_LEFT:
         case 'z':
@@ -287,13 +289,14 @@ void ProfilesScreen::refresh() {
     std::string header = std::string("Now: ") + power::source_label(source);
     const auto st = state.find("state");
     const std::string how = st != state.end() ? st->second : "";
+    // Corto, para que no pise las columnas: ✓ puesto, … esperando la contraseña, ! sin poner.
     if (profiles_.enabled) {
         if (how == "applied") {
-            header += " · applied";
+            header += " \u2713";
         } else if (how == "password") {
-            header += " · waiting for password";
+            header += " \u2026";
         } else if (how == "skipped") {
-            header += " · not applied";
+            header += " !";
         }
     }
     set_text(header_, header);
@@ -352,19 +355,19 @@ void ProfilesScreen::refresh() {
         lv_obj_set_style_text_color(row_battery_[i], off, 0);
     }
 
+    std::string hint;
     if (row_ == 0) {
-        set_text(hint_, "Switch settings when the charger goes in or out.");
+        hint = "Switch settings when the charger goes in or out.";
     } else {
         const power::SettingInfo* info =
             power::find_setting(power::profile_keys()[static_cast<std::size_t>(row_ - 1)]);
-        set_text(hint_, info ? info->hint : "");
+        hint = info ? info->hint : "";
     }
-    lv_obj_set_style_text_color(hint_, colors.text_disabled, 0);
 
     std::string status = message_;
     lv_color_t color = message_error_ ? kErrorColor : colors.text_disabled;
     if (status.empty()) {
-        status = row_ == 0 ? "ENTER switch   F/X move" : "Z/C column   ENTER change   F/X move";
+        status = hint;
     }
     set_text(status_, status);
     lv_obj_set_style_text_color(status_, color, 0);

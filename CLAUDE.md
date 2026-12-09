@@ -185,6 +185,19 @@ hub `1d6b`).
     Opciones 1100/1200 para el overclock (el kernel las deja en la máxima si no lo hay).
     `sync` (postinst) pasa el bloque viejo `# ZeroPower / arm_freq=` al sistema nuevo: probado en
     cpzero. Bajar de 600 MHz no se ofrece (no ahorra: en reposo la CPU está parada).
+  - **Interfaz nueva** (Bruno: «no me gusta»: sosa, mal organizada, letra pequeña y mucho texto;
+    eligió la rejilla de iconos). Menú en **rejilla de 4×2** (`HomeScreen`): un cuadrado de color
+    con un icono de Phosphor Fill 2.1 en blanco por apartado (códigos en `kEntries`; los nombres
+    de Phosphor no están en la fuente, se sacaron de `@phosphor-icons/web@2.1.1/src/fill/style.css`),
+    Z/C a los lados y F/X cambia de fila (`kMenuColumns`). **Apartados nuevos** (`Group` y
+    `AppPage`): Battery, Profiles, Sleep (el antiguo Power saving), Network (Wi-Fi, Tailscale,
+    Bluetooth, Ethernet, Avahi, NFS), Ports (HDMI desktop, Desk Mode, 5 V, LED), CPU (velocidad,
+    governor, GPU), System (apt, man, e2scrub, logs, SD) y Danger. Listas con filas de 22 px y
+    letra de 16/15 (antes 17 px y 13) y **una sola línea abajo**: la pista del ajuste
+    desplazándose (`LV_LABEL_LONG_SCROLL_CIRCULAR`) o el estado; al cambiar de fila vuelve la
+    pista. Profiles igual (4 filas de 23 px; cabecera «Now: On battery ✓/…/!»). Capturas de la
+    ficha rehechas. Probado en el simulador (tema claro y oscuro) y en cpzero (con el lanzador en
+    pausa y la app lanzada a mano).
   - **Wi-Fi power save: no se añade.** Probado en cpzero reconectando con `802-11-wireless.powersave`
     2 (desactivado) y 3 (activado): 193-196 mA de mediana en los tres casos. `nmcli device reapply`
     no puede cambiarlo: hay que reconectar (`nmcli connection up`).

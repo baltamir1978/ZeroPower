@@ -13,29 +13,35 @@
 namespace screen {
 namespace {
 
+// Un apartado: nombre corto, icono de Phosphor Fill 2.1 (código en la fuente) y su color, al
+// estilo de los iconos de iOS: el símbolo en blanco sobre un cuadrado de color.
 struct Entry {
     const char* name;
-    const char* subtitle;
+    const char* icon;
+    uint32_t color;
 };
 
-// El orden tiene que coincidir con BaseViewModel::page_for_menu.
+// El orden tiene que coincidir con BaseViewModel::page_for_menu (por filas, 4 por fila).
 constexpr std::array<Entry, viewmodel::BaseViewModel::kMenuCount> kEntries = {{
-    {"Battery", "Draw, time left"},
-    {"Profiles", "Plugged in / battery"},
-    {"Hardware", "Radios, ports, GPU"},
-    {"Services", "In the background"},
-    {"Power saving", "Screen off, low batt"},
-    // En rojo: lo que puede dejar el aparato sin arrancar.
-    {"Danger Zone", "Undervolt, overclock"},
+    {"Battery", "", 0x34C759},  // battery-charging
+    {"Profiles", "", 0x0A84FF}, // sliders-horizontal
+    {"Sleep", "", 0x5E5CE6},    // moon-stars
+    {"Network", "", 0x30B0C7},  // wifi-high
+    {"Ports", "", 0xFF9F0A},    // plug
+    {"CPU", "", 0xBF5AF2},      // cpu
+    {"System", "", 0x8E8E93},   // gear-six
+    {"Danger", "", 0xFF3B30},   // warning
 }};
+constexpr std::size_t kDangerEntry = 7;
 
-constexpr int32_t kMargin = 10;
-constexpr int32_t kTop = 4;
-constexpr int32_t kCardGap = 1;
-constexpr int32_t kCardWidth = view::kScreenWidth - 2 * kMargin;
-constexpr int32_t kCardHeight = 18; // seis tarjetas y la pista caben en 140 px
-constexpr std::size_t kDangerEntry = 5;
-const lv_color_t kDangerColor = lv_color_hex(0xE53935);
+constexpr int32_t kColumns = viewmodel::BaseViewModel::kMenuColumns;
+constexpr int32_t kCellW = 76;
+constexpr int32_t kCellH = 66;
+constexpr int32_t kGapX = 3;
+constexpr int32_t kGapY = 3;
+constexpr int32_t kLeft = (view::kScreenWidth - kColumns * kCellW - (kColumns - 1) * kGapX) / 2;
+constexpr int32_t kTop = 3;
+constexpr int32_t kTile = 38;
 
 } // namespace
 
@@ -47,39 +53,45 @@ HomeScreen::HomeScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& 
 HomeScreen::~HomeScreen() = default;
 
 void HomeScreen::build_content(lv_obj_t* content) {
-    const lv_font_t* name_font = assets().load_standard_font(15);
-    const lv_font_t* subtitle_font = assets().load_standard_font(12, app::StandardFontWeight::Regular);
-    const lv_font_t* hint_font = assets().load_standard_font(11, app::StandardFontWeight::Regular);
+    lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
+    const lv_font_t* icon_font = assets().load_font("Phosphor-Fill.ttf", 24);
+    const lv_font_t* name_font = assets().load_standard_font(13);
 
     for (std::size_t i = 0; i < kEntries.size(); ++i) {
-        auto* card = lv_obj_create(content);
-        lv_obj_remove_style_all(card);
-        lv_obj_set_size(card, kCardWidth, kCardHeight);
-        lv_obj_set_pos(card, kMargin, kTop + static_cast<int32_t>(i) * (kCardHeight + kCardGap));
-        lv_obj_set_style_radius(card, 6, 0);
-        lv_obj_set_style_border_width(card, 1, 0);
-        lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-        lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
-        cards_[i] = card;
+        const int32_t col = static_cast<int32_t>(i) % kColumns;
+        const int32_t row = static_cast<int32_t>(i) / kColumns;
 
-        auto* name = lv_label_create(card);
+        auto* cell = lv_obj_create(content);
+        lv_obj_remove_style_all(cell);
+        lv_obj_set_size(cell, kCellW, kCellH);
+        lv_obj_set_pos(cell, kLeft + col * (kCellW + kGapX), kTop + row * (kCellH + kGapY));
+        lv_obj_set_style_radius(cell, 10, 0);
+        lv_obj_set_style_border_width(cell, 2, 0);
+        lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
+        cells_[i] = cell;
+
+        auto* tile = lv_obj_create(cell);
+        lv_obj_remove_style_all(tile);
+        lv_obj_set_size(tile, kTile, kTile);
+        lv_obj_align(tile, LV_ALIGN_TOP_MID, 0, 4);
+        lv_obj_set_style_radius(tile, 10, 0);
+        lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(tile, lv_color_hex(kEntries[i].color), 0);
+        lv_obj_remove_flag(tile, LV_OBJ_FLAG_SCROLLABLE);
+        tiles_[i] = tile;
+
+        auto* icon = lv_label_create(tile);
+        lv_label_set_text(icon, kEntries[i].icon);
+        lv_obj_set_style_text_font(icon, icon_font ? icon_font : &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(icon, lv_color_white(), 0);
+        lv_obj_center(icon);
+
+        auto* name = lv_label_create(cell);
         lv_label_set_text(name, kEntries[i].name);
-        lv_obj_set_style_text_font(name, name_font ? name_font : &lv_font_montserrat_16, 0);
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 12, 0);
+        lv_obj_set_style_text_font(name, name_font ? name_font : &lv_font_montserrat_14, 0);
+        lv_obj_align(name, LV_ALIGN_TOP_MID, 0, kTile + 7);
         names_[i] = name;
-
-        auto* subtitle = lv_label_create(card);
-        lv_label_set_text(subtitle, kEntries[i].subtitle);
-        lv_obj_set_style_text_font(subtitle, subtitle_font ? subtitle_font : &lv_font_montserrat_12, 0);
-        lv_obj_align(subtitle, LV_ALIGN_RIGHT_MID, -12, 0);
-        subtitles_[i] = subtitle;
     }
-
-    hint_ = lv_label_create(content);
-    lv_obj_set_style_text_font(hint_, hint_font ? hint_font : &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_align(hint_, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(hint_, view::kScreenWidth - 2 * kMargin);
-    lv_obj_align(hint_, LV_ALIGN_BOTTOM_MID, 0, -4);
 
     // Al añadir cada observador LVGL lo llama una vez: eso hace el primer pintado.
     lv_subject_add_observer_obj(view_model().menu_index_subject(), refresh_observer, content, this);
@@ -87,26 +99,22 @@ void HomeScreen::build_content(lv_obj_t* content) {
 }
 
 void HomeScreen::refresh() {
-    if (!hint_) {
+    if (!names_.back()) {
         return; // primer aviso de un observador, con la pantalla a medio montar
     }
     const auto colors = view::palette(view_model().is_dark_mode());
     const int selected = view_model().menu_index();
 
-    for (std::size_t i = 0; i < cards_.size(); ++i) {
+    for (std::size_t i = 0; i < cells_.size(); ++i) {
         const bool is_selected = static_cast<int>(i) == selected;
         const bool danger = i == kDangerEntry;
-        const lv_color_t accent = danger ? kDangerColor : colors.primary;
-        lv_obj_set_style_bg_color(cards_[i], is_selected ? accent : colors.surface, 0);
-        lv_obj_set_style_border_color(cards_[i], is_selected || danger ? accent : colors.border, 0);
-        // Sobre el color de selección el texto va con el color de fondo, que contrasta.
-        lv_obj_set_style_text_color(names_[i], is_selected ? colors.background : (danger ? accent : colors.text), 0);
-        lv_obj_set_style_text_color(
-            subtitles_[i], is_selected ? colors.background : colors.text_disabled, 0);
+        // El elegido, con fondo y un borde de su color; los demás, sólo el icono y el nombre.
+        lv_obj_set_style_bg_opa(cells_[i], is_selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_color(cells_[i], colors.surface, 0);
+        lv_obj_set_style_border_opa(cells_[i], is_selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_color(cells_[i], lv_color_hex(kEntries[i].color), 0);
+        lv_obj_set_style_text_color(names_[i], danger ? lv_color_hex(kEntries[i].color) : colors.text, 0);
     }
-
-    lv_label_set_text(hint_, "ENTER open     F/X move     hold ESC: exit");
-    lv_obj_set_style_text_color(hint_, colors.text_disabled, 0);
 }
 
 void HomeScreen::refresh_observer(lv_observer_t* observer, lv_subject_t*) {
