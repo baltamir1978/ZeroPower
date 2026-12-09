@@ -166,6 +166,37 @@ get_cpu_max() {
     echo "${v:-1000}"
 }
 
+# Cada cuánto escribe ext4 en la SD lo pendiente (commit=, 5 s de fábrica). Va en las opciones
+# de la raíz en /etc/fstab (para el arranque) y con un remount (ya mismo).
+get_sd_writes() {
+    local c
+    c=$(findmnt -no OPTIONS / 2>/dev/null | tr , '\n' | sed -n 's/^commit=//p')
+    [ "${c:-5}" -ge 60 ] && echo lazy || echo normal
+}
+
+set_sd_writes() {
+    local commit
+    case "$1" in
+        normal) commit=5 ;;
+        lazy) commit=60 ;;
+        *) die "sd_writes: normal|lazy" ;;
+    esac
+    mkdir -p "$STATE_DIR"
+    [ -f "$STATE_DIR/fstab.orig" ] || cp -a /etc/fstab "$STATE_DIR/fstab.orig"
+    # Sólo la línea de la raíz (segundo campo «/»): se quita un commit= que hubiera y, con
+    # «lazy», se añade el nuestro al final de sus opciones.
+    awk -v lazy="$1" 'BEGIN { OFS = "\t" }
+        $1 !~ /^#/ && $2 == "/" {
+            n = split($4, o, ","); opts = ""
+            for (i = 1; i <= n; i++) if (o[i] !~ /^commit=/) opts = opts (opts ? "," : "") o[i]
+            if (lazy == "lazy") opts = opts (opts ? "," : "") "commit=60"
+            $4 = opts
+        }
+        { print }' /etc/fstab > /etc/fstab.zeropower && mv /etc/fstab.zeropower /etc/fstab
+    systemctl daemon-reload # systemd genera sus unidades de montaje del fstab
+    mount -o remount,commit=$commit /
+}
+
 get_cpu_governor() {
     local g
     g=$(cat "$CPUFREQ/policy0/scaling_governor" 2>/dev/null) || { echo absent; return; }
@@ -175,6 +206,7 @@ get_cpu_governor() {
 get_value() {
     case "$1" in
         cpu_governor) get_cpu_governor ;;
+        sd_writes) get_sd_writes ;;
         ethernet) get_ethernet ;;
         wifi) get_wifi ;;
         bluetooth) get_bluetooth ;;
@@ -192,7 +224,7 @@ get_value() {
     esac
 }
 
-KEYS="ethernet wifi bluetooth hdmi_desktop gpu_mem tailscale $SERVICE_KEYS journal_ram cpu_max cpu_governor status_led grove_5v gpio_5v"
+KEYS="ethernet wifi bluetooth hdmi_desktop gpu_mem tailscale $SERVICE_KEYS journal_ram sd_writes cpu_max cpu_governor status_led grove_5v gpio_5v"
 RESTORE_KEYS="$KEYS extra_services"
 
 status() {
@@ -502,6 +534,7 @@ set_value() {
     remember_original "$1"
     case "$1" in
         cpu_governor) set_cpu_governor "$2" ;;
+        sd_writes) set_sd_writes "$2" ;;
         ethernet) set_ethernet "$2" ;;
         wifi) set_wifi "$2" ;;
         bluetooth) set_bluetooth "$2" ;;
@@ -519,8 +552,34 @@ set_value() {
     esac
 }
 
+# --- Sueño profundo (zeropowerd: «Deep sleep») -------------------------------------
+# No es un ajuste: apaga lo que estaba encendido y lo apunta, y `sleep-leave` lo vuelve a
+# encender. NetworkManager recuerda la radio apagada aunque se reinicie: por eso la marca va en
+# /var/lib (no en /run) y zeropowerd llama a sleep-leave al arrancar.
+SLEEP_DIR=$STATE_DIR/deep-sleep
+
+sleep_enter() {
+    mkdir -p "$SLEEP_DIR"
+    if systemctl is-active --quiet tailscaled.service; then
+        touch "$SLEEP_DIR/tailscale"
+        systemctl stop tailscaled.service
+    fi
+    if [ "$(nmcli radio wifi 2>/dev/null)" = enabled ]; then
+        touch "$SLEEP_DIR/wifi"
+        nmcli radio wifi off
+    fi
+}
+
+sleep_leave() {
+    [ -d "$SLEEP_DIR" ] || return 0
+    [ -f "$SLEEP_DIR/wifi" ] && nmcli radio wifi on
+    [ -f "$SLEEP_DIR/tailscale" ] && systemctl start tailscaled.service
+    rm -rf "$SLEEP_DIR"
+}
+
 restore() {
     local f k v
+    sleep_leave
     [ -d "$ORIG_DIR" ] || return 0
     for f in "$ORIG_DIR"/*; do
         [ -f "$f" ] || continue
@@ -546,6 +605,16 @@ case "${1:-}" in
         [ "$(id -u)" -eq 0 ] || die "set needs root"
         set_value "$2" "$3"
         echo "$2=$(get_value "$2")"
+        ;;
+    sleep-enter)
+        [ "$(id -u)" -eq 0 ] || die "sleep-enter needs root"
+        sleep_enter
+        echo "deep_sleep=on"
+        ;;
+    sleep-leave)
+        [ "$(id -u)" -eq 0 ] || die "sleep-leave needs root"
+        sleep_leave
+        echo "deep_sleep=off"
         ;;
     restore)
         [ "$(id -u)" -eq 0 ] || die "restore needs root"

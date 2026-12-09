@@ -19,6 +19,9 @@
 //   lanzador no la ha apagado, o hay una app abierta), la apaga él; una tecla la enciende.
 // - Con Desk Mode: cierra su escritorio HDMI (una unidad de usuario) cuando el HDMI lleva
 //   `desktop_unplug` minutos desconectado.
+// - Sueño profundo (`deep_sleep` minutos): con batería, la pantalla apagada y ninguna app abierta
+//   ese tiempo, apaga el Wi-Fi y Tailscale con el ayudante (sleep-enter); una tecla, la pantalla
+//   encendida, una app o el cargador los vuelven a encender (sleep-leave, también al arrancar).
 // - Perfiles de energía (profiles.conf, con «Auto profiles»): al enchufar o desenchufar el
 //   cargador (15 s quieto, para que un cable flojo no lo haga ir y venir) pone los ajustes del
 //   perfil que toca: los suyos en power.conf y los del sistema con el ayudante por sudo. Si
@@ -123,6 +126,12 @@ std::string profile_state_path() {
 void write_profile_state(power::PowerSource source, const std::string& state) {
     write_file_atomic(profile_state_path(),
                       std::string("source=") + power::source_key(source) + "\nstate=" + state + "\n");
+}
+
+// Una orden del ayudante sin argumentos (sleep-enter, sleep-leave) por sudo -n.
+power::SudoOutcome helper_command(const std::string& command) {
+    const auto r = platform::run_process({"env", "LC_ALL=C", "sudo", "-n", kHelper, command});
+    return power::classify_sudo(r.exit_code, r.output);
 }
 
 // Un ajuste del sistema con el ayudante por sudo: sin contraseña (`password_line` vacía) o con
@@ -436,6 +445,15 @@ int main() {
     power::Profiles profiles;
     long long profiles_mtime = -1;
     power::SourceDebouncer source(15);
+    power::DeepSleep deep_sleep;
+    // Si se apagó o reinició dormido, el Wi-Fi seguiría apagado (NetworkManager lo recuerda).
+    {
+        std::error_code ec;
+        if (fs::exists(std::string("/var/lib/zeropower/deep-sleep"), ec)) {
+            say("deep sleep left over from before: turning Wi-Fi and Tailscale back on");
+            helper_command("sleep-leave");
+        }
+    }
     bool profile_due = false; // hay que poner el perfil de la fuente de ahora
     // Ajustes del sistema del perfil que esperan la contraseña (se pide con la pantalla encendida).
     std::vector<std::pair<std::string, std::string>> waiting_password;
@@ -665,6 +683,25 @@ int main() {
                 break;
         }
 
+        // Sueño profundo: con la fuente ya decidida (15 s quieta), para no dormir por un cable flojo.
+        switch (deep_sleep.update(t, brightness == 0, key, source.stable() == power::PowerSource::Battery,
+                                  app_open, config.deep_sleep_min)) {
+            case power::DeepSleep::Action::Enter:
+                if (helper_command("sleep-enter") == power::SudoOutcome::Ok) {
+                    say("deep sleep: %s min idle on battery, Wi-Fi and Tailscale off",
+                        std::to_string(config.deep_sleep_min));
+                } else {
+                    say("deep sleep: cannot turn Wi-Fi and Tailscale off (sudo needs a password?)%s");
+                }
+                break;
+            case power::DeepSleep::Action::Leave:
+                say("deep sleep: waking, Wi-Fi and Tailscale back on%s");
+                helper_command("sleep-leave");
+                break;
+            case power::DeepSleep::Action::None:
+                break;
+        }
+
         // Lanzador silencioso: se repasa de vez en cuando por si abre un flujo nuevo.
         if (t >= next_audio) {
             next_audio = t + 5;
@@ -807,6 +844,9 @@ int main() {
         resume_launcher();
     }
     audio.restore(launcher);
+    if (deep_sleep.asleep()) {
+        helper_command("sleep-leave"); // al parar el servicio (o desinstalar), la red vuelve
+    }
     for (const auto& k : kbds) {
         ::close(k.fd);
     }

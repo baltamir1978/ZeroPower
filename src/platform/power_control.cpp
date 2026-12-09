@@ -68,6 +68,7 @@ std::map<std::string, std::string> PowerControl::read_daemon_values() const {
         {"quiet_launcher", config.quiet_launcher ? "on" : "off"},
         {"low_battery", std::to_string(config.low_battery_percent)},
         {"screen_timeout", std::to_string(config.screen_timeout_s)},
+        {"deep_sleep", std::to_string(config.deep_sleep_min)},
         // Sin Desk Mode no hay escritorio que cerrar: la fila sale como «not installed».
         {"desktop_unplug", fs::exists(power::kDeskModeDir, ec) ? std::to_string(config.desktop_unplug_min) : "absent"},
     };

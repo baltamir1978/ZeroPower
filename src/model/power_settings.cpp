@@ -78,6 +78,10 @@ const std::vector<SettingInfo>& all_settings() {
          "Weekly check of ext4 on LVM volumes: the SD card has none.", kOnOff, "on"},
         {"journal_ram", Group::Services, Applier::System, "Logs in RAM",
          "System journal in RAM (16 MB): fewer SD card writes. Lost on reboot.", kOnOff, "off"},
+        {"sd_writes", Group::Services, Applier::System, "SD card writes",
+         "How often pending writes reach the SD card. Every 60 s: fewer writes and wake-ups, but "
+         "a crash or a pulled battery can lose the last minute.",
+         {{"normal", "Every 5 s"}, {"lazy", "Every 60 s"}}, "normal"},
         // --- Power saving (zeropowerd) ---
         {"idle_audio", Group::Saving, Applier::Daemon, "Sleep sound card",
          "Screen off: park the launcher's audio so the sound card sleeps (~40 mA).", kOnOff, "on"},
@@ -92,6 +96,10 @@ const std::vector<SettingInfo>& all_settings() {
         {"low_battery", Group::Saving, Applier::Daemon, "Low battery off",
          "Power off cleanly when the battery drops to this level.",
          {{"0", "Never"}, {"5", "5 %"}, {"8", "8 %"}, {"10", "10 %"}, {"15", "15 %"}}, "0"},
+        {"deep_sleep", Group::Saving, Applier::Daemon, "Deep sleep",
+         "On battery, screen off and no app open this long: Wi-Fi and Tailscale off (~40 mA). "
+         "A key brings them back in about 10 s.",
+         {{"0", "Off"}, {"10", "10 min"}, {"20", "20 min"}, {"30", "30 min"}, {"60", "60 min"}}, "0"},
         {"screen_timeout", Group::Saving, Applier::Daemon, "Screen timeout",
          "Screen off after this long without a key, even inside apps (~150 mA).",
          {{"0", "Never"}, {"60", "1 min"}, {"120", "2 min"}, {"300", "5 min"}, {"600", "10 min"}},
@@ -193,6 +201,7 @@ DaemonConfig daemon_config_from(const std::map<std::string, std::string>& values
     number("low_battery", config.low_battery_percent);
     number("screen_timeout", config.screen_timeout_s);
     number("desktop_unplug", config.desktop_unplug_min);
+    number("deep_sleep", config.deep_sleep_min);
     return config;
 }
 
@@ -206,6 +215,7 @@ std::string daemon_config_text(const DaemonConfig& config) {
     out << "low_battery=" << config.low_battery_percent << "\n";
     out << "screen_timeout=" << config.screen_timeout_s << "\n";
     out << "desktop_unplug=" << config.desktop_unplug_min << "\n";
+    out << "deep_sleep=" << config.deep_sleep_min << "\n";
     return out.str();
 }
 
@@ -218,6 +228,7 @@ std::map<std::string, std::string> daemon_config_values(const DaemonConfig& conf
         {"low_battery", std::to_string(config.low_battery_percent)},
         {"screen_timeout", std::to_string(config.screen_timeout_s)},
         {"desktop_unplug", std::to_string(config.desktop_unplug_min)},
+        {"deep_sleep", std::to_string(config.deep_sleep_min)},
     };
 }
 

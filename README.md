@@ -81,6 +81,11 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   - **CPU max speed**: 1000 (de fábrica), 800 o 600 MHz. Vale ya mismo y tras reiniciar
     (`arm_freq` en `config.txt`). Las apps van más lentas, pero los ratos de mucho trabajo
     gastan menos; en reposo, a 600 MHz, sólo ~5 mA.
+  - **CPU governor** (desde la 0.2.2): cómo elige la CPU su velocidad. *On demand* (de fábrica)
+    sube rápido; *Conservative* sube poco a poco (gasta menos con trabajo ligero); *Schedutil*
+    la decide el planificador; *Powersave* se queda en la mínima y *Performance* en la máxima.
+    En reposo no cambia nada (medido: la CPU ya está a 600 MHz y dormida). Vale ya mismo y tras
+    reiniciar (`/etc/tmpfiles.d/zeropower-governor.conf`).
   - **Status LED**: el LED verde de actividad del módulo CM0 (~4 mA).
   - **Grove 5V** y **GPIO 5V**: los 5 V del puerto Grove y de los pines GPIO (para los Caps).
     Al arrancar están apagados; una app para un Cap puede encender el de GPIO por su cuenta.
@@ -95,6 +100,10 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   - **Man page index**: el temporizador diario de `man-db`.
   - **Disk scrub timer**: `e2scrub_all`, que sólo revisa volúmenes LVM (la tarjeta no tiene).
   - **Logs in RAM**: el journal en memoria (menos escrituras en la tarjeta).
+  - **SD card writes** (desde la 0.2.2): cada cuánto se escribe en la tarjeta lo pendiente, cada
+    5 s (de fábrica) o cada 60 s (`commit=60` en la raíz, en `/etc/fstab` y al momento). Menos
+    escrituras y menos veces que despierta la tarjeta; si se cuelga o se quita la batería, se
+    puede perder el último minuto.
 - **Power saving** (lo hace el servicio `zeropowerd`):
   - **Sleep sound card**: con la pantalla apagada, aparca el audio del lanzador para que
     duerman la tarjeta de sonido y el amplificador (~40 mA).
@@ -105,6 +114,12 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   - **Low battery off**: apaga ordenadamente al 5, 8, 10 o 15 % (tres lecturas seguidas). Antes
     pone un aviso en la pantalla («Battery empty — Switching off…») durante 10 s: si en ese
     rato se enchufa el cargador, no apaga. Al terminar de apagarse la pantalla se queda negra.
+  - **Deep sleep** (desde la 0.2.2): con batería, la pantalla apagada y ninguna app abierta
+    durante 10, 20, 30 o 60 minutos, apaga el Wi-Fi y Tailscale (unos 40 mA). Una tecla, encender
+    la pantalla, abrir una app o enchufar el cargador los vuelven a encender (tarda unos
+    segundos en reconectar). No cambia los ajustes de Wi-Fi y Tailscale: sólo los para mientras
+    duerme, y si se reinicia dormido, al arrancar los vuelve a encender. Mientras duerme no hay
+    acceso remoto. De fábrica, *Off*.
   - **Screen timeout**: si la pantalla sigue encendida tras 1, 2, 5 (por defecto) o 10 minutos
     sin tocar una tecla, la apaga el propio servicio; la siguiente tecla la enciende. Es la red
     de seguridad para cuando el lanzador no la apaga (también dentro de las apps: si ves vídeos

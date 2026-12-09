@@ -33,8 +33,8 @@ void test_catalog() {
     }
     CHECK(power::find_setting("nope") == nullptr);
     CHECK(power::settings_in(power::Group::Hardware).size() == 11);
-    CHECK(power::settings_in(power::Group::Saving).size() == 6);
-    CHECK(power::settings_in(power::Group::Services).size() == 7);
+    CHECK(power::settings_in(power::Group::Saving).size() == 7);
+    CHECK(power::settings_in(power::Group::Services).size() == 8);
 
     const auto* eth = power::find_setting("ethernet");
     CHECK(eth && power::step_option(*eth, "on", 1) == "auto");
@@ -277,6 +277,40 @@ void test_meminfo() {
     CHECK(power::ram_gain_text({}, after).empty());
 }
 
+void test_deep_sleep() {
+    using A = power::DeepSleep::Action;
+    power::DeepSleep d;
+    // 30 min de reposo con batería: duerme una vez.
+    CHECK(d.update(0, true, false, true, false, 30) == A::None);
+    CHECK(d.update(29 * 60, true, false, true, false, 30) == A::None);
+    CHECK(d.update(30 * 60, true, false, true, false, 30) == A::Enter);
+    CHECK(d.asleep());
+    CHECK(d.update(31 * 60, true, false, true, false, 30) == A::None);
+    // Una tecla lo despierta y la cuenta empieza otra vez.
+    CHECK(d.update(32 * 60, true, true, true, false, 30) == A::Leave);
+    CHECK(!d.asleep());
+    CHECK(d.update(33 * 60, true, false, true, false, 30) == A::None);
+    CHECK(d.update(62 * 60, true, false, true, false, 30) == A::None);
+    CHECK(d.update(63 * 60, true, false, true, false, 30) == A::Enter);
+    // Enchufar lo despierta; una app abierta o la pantalla encendida no le dejan contar.
+    CHECK(d.update(64 * 60, true, false, false, false, 30) == A::Leave);
+    power::DeepSleep e;
+    CHECK(e.update(0, true, false, true, true, 30) == A::None);
+    CHECK(e.update(40 * 60, true, false, true, true, 30) == A::None);
+    CHECK(e.update(41 * 60, false, false, true, false, 30) == A::None);
+    CHECK(e.update(80 * 60, false, false, true, false, 30) == A::None);
+    // Desactivado: nunca; y al desactivarlo dormido, despierta.
+    power::DeepSleep f;
+    CHECK(f.update(0, true, false, true, false, 0) == A::None);
+    CHECK(f.update(99 * 60, true, false, true, false, 0) == A::None);
+    CHECK(f.update(0, true, false, true, false, 1) == A::None);
+    CHECK(f.update(60, true, false, true, false, 1) == A::Enter);
+    CHECK(f.update(61, true, false, true, false, 0) == A::Leave);
+    // power.conf
+    CHECK(power::daemon_config_from(power::parse_key_values("deep_sleep=30\n")).deep_sleep_min == 30);
+    CHECK(power::daemon_config_from(power::parse_key_values("deep_sleep=7\n")).deep_sleep_min == 0);
+}
+
 void test_irq_number() {
     const std::string text = "           CPU0       CPU1\n"
                              " 55:        10          2  pinctrl-bcm2835   4 Edge      tca8418\n"
@@ -387,6 +421,7 @@ int main() {
     test_usb_switch();
     test_irq_count();
     test_meminfo();
+    test_deep_sleep();
     test_irq_number();
     test_power_source();
     test_profiles();

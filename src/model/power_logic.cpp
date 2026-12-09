@@ -111,6 +111,32 @@ bool UnplugTimer::update(double now_s, bool connected, int minutes) {
     return false;
 }
 
+DeepSleep::Action DeepSleep::update(double now_s, bool screen_off, bool key_pressed, bool on_battery, bool app_open,
+                                    int minutes) {
+    const bool quiet = minutes > 0 && screen_off && !key_pressed && on_battery && !app_open;
+    if (!quiet) {
+        counting_ = false;
+        if (asleep_) {
+            asleep_ = false;
+            return Action::Leave;
+        }
+        return Action::None;
+    }
+    if (asleep_) {
+        return Action::None;
+    }
+    if (!counting_) {
+        counting_ = true;
+        since_ = now_s;
+        return Action::None;
+    }
+    if (now_s - since_ >= minutes * 60.0) {
+        asleep_ = true;
+        return Action::Enter;
+    }
+    return Action::None;
+}
+
 ScreenTimeout::Action ScreenTimeout::update(double now_s, int brightness, bool key_pressed,
                                            double timeout_s) {
     if (!started_) {

@@ -101,6 +101,28 @@ private:
     double since_ = 0.0;
 };
 
+// --- Sueño profundo ---
+
+// «Deep sleep»: con batería, la pantalla apagada y ninguna app abierta durante `minutes`, se
+// apagan el Wi-Fi y Tailscale (lo que más gasta en reposo después del propio procesador). Una
+// tecla, la pantalla encendida, abrir una app o enchufar el cargador lo despiertan. Una app
+// abierta lo impide porque puede estar usando la red (Music mandando a la tele, por ejemplo).
+class DeepSleep {
+public:
+    enum class Action { None, Enter, Leave };
+
+    // `minutes` <= 0: desactivado (y si estaba dormido, despierta).
+    Action update(double now_s, bool screen_off, bool key_pressed, bool on_battery, bool app_open, int minutes);
+    bool asleep() const {
+        return asleep_;
+    }
+
+private:
+    bool asleep_ = false;
+    bool counting_ = false;
+    double since_ = 0.0;
+};
+
 // --- Tiempo de pantalla ---
 
 // Red de seguridad: la pantalla la apaga el lanzador (su salvapantallas), pero si no lo hace

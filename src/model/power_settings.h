@@ -66,6 +66,9 @@ struct DaemonConfig {
     // Segundos sin tocar una tecla con la pantalla encendida para apagarla el propio servicio
     // (0 = nunca). Es la red de seguridad por si el lanzador o una app la dejan encendida.
     int screen_timeout_s = 300;
+    // Minutos de reposo con batería (pantalla apagada, sin app abierta) para apagar el Wi-Fi y
+    // Tailscale hasta la siguiente tecla (0 = nunca).
+    int deep_sleep_min = 0;
 };
 // Desk Mode (github.com/InstantComet/cz-desk-mode): su escritorio HDMI es esta unidad de
 // usuario.

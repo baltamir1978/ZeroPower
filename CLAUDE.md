@@ -150,6 +150,21 @@ hub `1d6b`).
   consulta I²C). Probado en cpzero: el perfil de batería puso conservative y una tecla enciende la
   pantalla. Lo que más gasta en reposo y no es de ZeroPower: el lanzador (~0,9 % de CPU), PipeWire
   (~0,6 %), tailscaled (~0,3 %), el Wi-Fi (~27 interrupciones/s) y ZeroRemote con todo apagado (~0,2 %).
+  - **Deep sleep** (`deep_sleep`, Power saving, minutos; Bruno lo pidió con 30): con batería, la
+    pantalla apagada y sin app abierta (`power::DeepSleep`, con pruebas), `zeropowerd` llama a
+    `zeropower-helper sleep-enter` (para `tailscaled` y `nmcli radio wifi off`, apuntando en
+    `/var/lib/zeropower/deep-sleep` lo que estaba encendido) y, con una tecla, la pantalla, una app
+    o el cargador, a `sleep-leave`. NetworkManager recuerda la radio apagada tras reiniciar: por eso
+    la marca va en /var/lib y el servicio llama a `sleep-leave` al arrancar (y al pararse, y
+    `restore`). Medido en cpzero (10 min, tecla simulada por `event3`): **198 → 165 mA** en reposo
+    (−33 mA, ~17 %: de ~8,8 a ~10,6 h con la batería entera) y a los **4 s** de la tecla vuelven Wi-Fi,
+    red y Tailscale. En cpzero queda en 30 min.
+  - **SD card writes** (`sd_writes`, Services): `commit=60` en la raíz (`/etc/fstab` con awk sólo en
+    la línea de «/», `daemon-reload` y `remount`). Probado en cpzero ida y vuelta (`findmnt --verify`
+    sin avisos). En cpzero quedan puestos este y *Logs in RAM*.
+  - **Wi-Fi power save: no se añade.** Probado en cpzero reconectando con `802-11-wireless.powersave`
+    2 (desactivado) y 3 (activado): 193-196 mA de mediana en los tres casos. `nmcli device reapply`
+    no puede cambiarlo: hay que reconectar (`nmcli connection up`).
 
 - **0.2.1 (9-dic-2026): Battery lee en un hilo aparte** (lo prometido en
   [#4](https://github.com/baltamir1978/ZeroPower/issues/4): a detonation se le colgaba la pantalla
