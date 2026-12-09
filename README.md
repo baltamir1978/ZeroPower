@@ -250,6 +250,51 @@ En el Cardputer de este repositorio, tal cual y en reposo: **378 mA** (wifi, bri
 Las aplicaciones hechas con la plantilla oficial además tenían un núcleo de la CPU al 100 %
 mientras estaban abiertas (arreglado en esta y en las demás apps de este autor).
 
+### El límite físico: voltaje y duración con este hardware
+
+Medido en ese mismo Cardputer el 9-dic-2026, con ZeroPower 0.2.2. Hay un suelo que ningún ajuste
+puede bajar, porque lo pone el propio hardware:
+
+- **En reposo quedan ~175 mA que no se pueden quitar.** Con la pantalla apagada, el Wi-Fi y
+  Tailscale apagados (*Deep sleep*), el lanzador en pausa y el audio parado, el consumo baja a
+  ~175 mA. Parar más software ya no cambia nada: las veces que se despierta la CPU pasan de 216
+  a 45 por segundo y el consumo sólo baja 4 mA. Lo que queda es el hardware encendido: el módulo
+  CM0 y su RAM, los reguladores y el convertidor de la batería (con sus pérdidas), el panel de la
+  pantalla aunque la luz esté apagada, el códec de audio, el teclado, el sensor de movimiento y
+  el propio medidor de la batería.
+- **No hay suspensión.** La Raspberry Pi no tiene un modo de dormir con la RAM en espera, como
+  un móvil o un portátil: o está encendida o está apagada. Por eso el reposo nunca baja de ese
+  suelo.
+- **No se pueden apagar núcleos.** Este kernel no deja apagar CPUs (`/sys/devices/system/cpu/cpuN/online`
+  lo rechaza incluso como root). Tampoco haría falta: en reposo los cuatro están parados.
+- **La frecuencia no cuenta en reposo.** A 600, 800 o 1000 MHz, y con cualquier *governor*, el
+  reposo gasta lo mismo: la CPU está parada casi todo el tiempo. Bajar de 600 MHz no está
+  soportado y no ahorraría. La frecuencia sólo pesa cuando hay trabajo.
+- **El voltaje tiene un suelo de 1,25 V.** El firmware fija el voltaje de la CPU al arrancar,
+  según la frecuencia máxima (1,275-1,29 V de serie), y no lo baja en reposo. El undervolt lo deja
+  en 1,25 V y de ahí no pasa (−100 mV da lo mismo que −50). Por eso el undervolt ahorra un 2-5 %
+  con carga y nada en reposo. Y por lo mismo el overclock gasta más también en reposo (ver
+  [Danger Zone](#danger-zone-undervolt-y-overclock)).
+- **La batería es de 1.750 mAh** (lo que dice el medidor, igual que su capacidad de diseño). Con
+  *Low battery off* al 5 % quedan unos 1.660 mAh útiles. Cuando se va gastando, su voltaje baja
+  (de ~4,2 a ~3,4 V) y, para la misma energía, el aparato tira de más corriente: los mismos
+  ajustes marcan unos mA más con la batería baja que con la batería llena.
+
+Lo que dura una carga completa en cada caso, más o menos (1.660 mAh útiles entre el consumo):
+
+| Uso | Consumo | Duración |
+|---|---|---|
+| Pantalla apagada, *Deep sleep* (Wi-Fi y Tailscale fuera), interruptor USB en *Slave* | 165-180 mA | **~9-10 h**, el máximo posible |
+| Pantalla apagada, Wi-Fi encendido, *Slave* | 190-200 mA | ~8,5 h |
+| Pantalla apagada, Wi-Fi encendido, interruptor en *Host* | ~280 mA | ~6 h |
+| Pantalla encendida al 100 %, sin hacer nada (de serie) | ~380 mA | ~4,5 h |
+| CPU al máximo a 1000 MHz, pantalla apagada | ~730 mA | ~2,3 h |
+| CPU al máximo con overclock a 1200 MHz | ~1.000 mA | ~1,7 h |
+
+Más allá de ~10 horas en reposo sólo se llega con más batería o con otro hardware. Lo que más
+cambia la duración en el día a día es la pantalla (su luz ronda los 150 mA), el interruptor USB
+(88 mA) y el Wi-Fi (~35 mA).
+
 ## Sistemas compatibles
 
 Sólo para el **sistema oficial del Cardputer Zero** (Debian 13 con el lanzador `APPLaunch`):
