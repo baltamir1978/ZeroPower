@@ -198,6 +198,14 @@ hub `1d6b`).
     pista. Profiles igual (4 filas de 23 px; cabecera «Now: On battery ✓/…/!»). Capturas de la
     ficha rehechas. Probado en el simulador (tema claro y oscuro) y en cpzero (con el lanzador en
     pausa y la app lanzada a mano).
+  - **Lo cambiado a mano va al perfil** (Bruno vio que los perfiles «pisaban» Network: con Auto
+    profiles, zeropowerd deshacía al enchufar o desenchufar un cambio hecho en las listas). Con
+    Auto profiles, `SettingsScreen::run_apply` guarda el valor de un `is_profile_key` en el perfil
+    del modo de ahora (`platform::current_power_source`: el `source` de zeropowerd o, si no, el
+    medidor) y lo dice en la línea de abajo; esas filas llevan el icono de Profiles en azul junto
+    al nombre y la pista empieza por «In profiles: …». `src/platform/profiles_store` (cargar y
+    guardar profiles.conf, el estado de zeropowerd) es común con ProfilesScreen. Probado en el
+    simulador.
   - **Wi-Fi power save: no se añade.** Probado en cpzero reconectando con `802-11-wireless.powersave`
     2 (desactivado) y 3 (activado): 193-196 mA de mediana en los tres casos. `nmcli device reapply`
     no puede cambiarlo: hay que reconectar (`nmcli connection up`).

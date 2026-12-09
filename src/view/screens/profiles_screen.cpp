@@ -8,6 +8,7 @@
 #include "battery.h"
 #include "power_settings.h"
 #include "process.h"
+#include "profiles_store.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -37,23 +38,8 @@ const lv_color_t kSwitchOn = lv_color_hex(0x34C759);
 const lv_color_t kWarnColor = lv_color_hex(0xF9A825);
 const lv_color_t kErrorColor = lv_color_hex(0xE53935);
 
-std::string config_dir() {
-    const char* xdg = std::getenv("XDG_CONFIG_HOME");
-    const char* home = std::getenv("HOME");
-    const std::string root = (xdg && *xdg) ? xdg : std::string(home ? home : "/tmp") + "/.config";
-    return root + "/zeropower";
-}
 
-std::string profiles_path() {
-    return config_dir() + "/profiles.conf";
-}
 
-// Lo que escribe zeropowerd: en qué modo está y si pudo poner el perfil.
-std::map<std::string, std::string> read_state() {
-    const char* run = std::getenv("XDG_RUNTIME_DIR");
-    const std::string dir = run && *run ? run : "/run/user/" + std::to_string(::getuid());
-    return power::parse_key_values(platform::read_text_file(dir + "/zeropower-profile"));
-}
 
 void set_text(lv_obj_t* label, const std::string& text) {
     const char* current = lv_label_get_text(label);
@@ -88,7 +74,7 @@ std::string short_label(const std::string& key, const std::string& value) {
 
 ProfilesScreen::ProfilesScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets)
     : BaseScreen(view_model, assets),
-      profiles_(power::profiles_from(power::parse_key_values(platform::read_text_file(profiles_path())))) {
+      profiles_(platform::load_profiles()) {
     init();
     this->view_model().set_page_handlers(this, [this](uint32_t key) { return handle_key(key); },
                                          []() { return false; });
@@ -245,18 +231,9 @@ bool ProfilesScreen::handle_key(uint32_t key) {
 }
 
 void ProfilesScreen::save() {
-    std::error_code ec;
-    fs::create_directories(config_dir(), ec);
-    const std::string path = profiles_path();
-    const std::string tmp = path + ".tmp";
-    bool ok = false;
-    {
-        std::ofstream out(tmp, std::ios::trunc);
-        ok = static_cast<bool>(out << power::profiles_text(profiles_));
-    }
-    ok = ok && std::rename(tmp.c_str(), path.c_str()) == 0;
+    const bool ok = platform::save_profiles(profiles_);
     if (!ok) {
-        message_ = "Cannot save " + path;
+        message_ = "Cannot save " + platform::profiles_path();
         message_error_ = true;
     } else if (!profiles_.enabled) {
         message_ = "Auto profiles off: nothing changes on its own";
@@ -275,17 +252,8 @@ void ProfilesScreen::refresh() {
     const int n = row_count();
 
     // El modo de ahora: el que dice zeropowerd; si no dice nada, el del medidor.
-    const auto state = read_state();
-    auto source = power::PowerSource::Unknown;
-    const auto s = state.find("source");
-    if (s != state.end()) {
-        source = s->second == "plugged" ? power::PowerSource::Plugged
-                 : s->second == "battery" ? power::PowerSource::Battery
-                                          : power::PowerSource::Unknown;
-    }
-    if (source == power::PowerSource::Unknown) {
-        source = power::source_from_status(platform::read_battery_brief(platform::find_battery_dir()).status);
-    }
+    const auto state = platform::read_profile_state();
+    const auto source = platform::current_power_source();
     std::string header = std::string("Now: ") + power::source_label(source);
     const auto st = state.find("state");
     const std::string how = st != state.end() ? st->second : "";

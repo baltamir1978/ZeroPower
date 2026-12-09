@@ -7,6 +7,7 @@
 #include "asset_manager.h"
 #include "power_logic.h"
 #include "process.h"
+#include "profiles_store.h"
 #include "theme.h"
 
 #include <algorithm>
@@ -82,6 +83,8 @@ SettingsScreen::SettingsScreen(viewmodel::BaseViewModel& view_model, app::AssetM
                                        }),
                         settings_.end());
     }
+    profiles_ = platform::load_profiles();
+    source_ = platform::current_power_source();
     init();
     this->view_model().set_page_handlers(this, [this](uint32_t key) { return handle_key(key); },
                                          [this]() {
@@ -131,6 +134,7 @@ void SettingsScreen::build_content(lv_obj_t* content) {
     const lv_font_t* title_font = assets().load_standard_font(16);
     const lv_font_t* value_font = assets().load_standard_font(15, app::StandardFontWeight::Regular);
     const lv_font_t* small = assets().load_standard_font(13, app::StandardFontWeight::Regular);
+    const lv_font_t* badge_font = assets().load_font("Phosphor-Fill.ttf", 13);
 
     const int n = static_cast<int>(settings_.size());
     const int visible = n < kMaxRows ? n : kMaxRows;
@@ -166,6 +170,12 @@ void SettingsScreen::build_content(lv_obj_t* content) {
         lv_obj_set_style_pad_all(sw, -2, LV_PART_KNOB);
         lv_obj_add_flag(sw, LV_OBJ_FLAG_HIDDEN);
         row_switches_[i] = sw;
+
+        auto* badge = lv_label_create(box);
+        lv_label_set_text(badge, "\uE434"); // sliders-horizontal, el icono de Profiles en el menú
+        lv_obj_set_style_text_font(badge, badge_font ? badge_font : &lv_font_montserrat_12, 0);
+        lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
+        row_badges_[i] = badge;
     }
 
     if (scrolls) {
@@ -410,6 +420,19 @@ void SettingsScreen::run_apply(const std::string& key, const std::string& target
         const power::SettingInfo* applied = power::find_setting(key_name);
         if (result.ok) {
             message_ = std::string(applied->title) + ": " + power::option_label(*applied, result.value);
+            // En los perfiles: al del modo de ahora, para que zeropowerd no lo deshaga al cambiar.
+            if (power::is_profile_key(key_name)) {
+                power::Profiles profiles = platform::load_profiles();
+                const power::PowerSource source = platform::current_power_source();
+                if (profiles.enabled && source != power::PowerSource::Unknown) {
+                    profiles.for_source(source)[key_name] = target;
+                    if (platform::save_profiles(profiles)) {
+                        message_ += std::string(" · saved to ") + power::source_label(source) + " profile";
+                    }
+                    profiles_ = profiles;
+                    source_ = source;
+                }
+            }
             if (applied->needs_reboot) {
                 message_ += " (restart to apply)";
             }
@@ -567,8 +590,17 @@ void SettingsScreen::refresh() {
     // Antes que lo demás: el hilo deja su resultado y luego baja `busy_`, así que si aquí ya
     // no trabaja, lo que se lea a continuación es lo último.
     const bool busy = busy_;
+    power::Profiles profiles;
+    power::PowerSource source;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (!busy && ++profile_reload_ >= 13) { // el temporizador va cada 150 ms: unos 2 s
+            profile_reload_ = 0;
+            profiles_ = platform::load_profiles();
+            source_ = platform::current_power_source();
+        }
+        profiles = profiles_;
+        source = source_;
         values = values_;
         loaded = loaded_;
         message = message_;
@@ -617,6 +649,14 @@ void SettingsScreen::refresh() {
         // En la Danger Zone la fila elegida va en rojo, como su entrada en el menú.
         lv_obj_set_style_bg_color(row_boxes_[i], group_ == power::Group::Danger ? kErrorColor : colors.primary, 0);
         set_text(row_titles_[i], info.title);
+        const bool in_profile = profiles.enabled && power::is_profile_key(info.key);
+        if (in_profile) {
+            lv_obj_remove_flag(row_badges_[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_align_to(row_badges_[i], row_titles_[i], LV_ALIGN_OUT_RIGHT_MID, 6, 0);
+            lv_obj_set_style_text_color(row_badges_[i], selected ? colors.background : lv_color_hex(0x0A84FF), 0);
+        } else {
+            lv_obj_add_flag(row_badges_[i], LV_OBJ_FLAG_HIDDEN);
+        }
 
         std::string text;
         const auto it = values.find(info.key);
@@ -671,6 +711,10 @@ void SettingsScreen::refresh() {
     if (!settings_.empty()) {
         const power::SettingInfo& info = *settings_[static_cast<std::size_t>(row_)];
         hint = info.needs_reboot ? std::string(info.hint) + " Needs restart." : std::string(info.hint);
+        if (profiles.enabled && power::is_profile_key(info.key) && source != power::PowerSource::Unknown) {
+            hint = std::string("In profiles: a change here goes to the ") + power::source_label(source) +
+                   " profile. " + hint;
+        }
     }
 
     std::string status;

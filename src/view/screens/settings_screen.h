@@ -6,6 +6,7 @@
 
 #include "base_screen.h"
 #include "power_control.h"
+#include "power_profiles.h"
 #include "power_settings.h"
 #include "sudo_password.h"
 #include "theme.h"
@@ -71,6 +72,12 @@ private:
     // Lo que comparte el hilo de trabajo con la pantalla.
     std::mutex mutex_;
     std::map<std::string, std::string> values_; // estado real
+    // Perfiles y modo de ahora: un cambio a mano de un ajuste que está en los perfiles se guarda
+    // también en el perfil del modo de ahora (como en los portátiles), o zeropowerd lo desharía al
+    // enchufar o desenchufar. Se releen cada 2 s.
+    power::Profiles profiles_;
+    power::PowerSource source_ = power::PowerSource::Unknown;
+    int profile_reload_ = 0;
     bool loaded_ = false;
     std::string message_;
     bool message_error_ = false;
@@ -100,6 +107,8 @@ private:
     std::array<lv_obj_t*, kMaxRows> row_titles_{};
     std::array<lv_obj_t*, kMaxRows> row_values_{};
     std::array<lv_obj_t*, kMaxRows> row_switches_{};
+    // La marca de «está en los perfiles» junto al nombre (con Auto profiles encendido).
+    std::array<lv_obj_t*, kMaxRows> row_badges_{};
     lv_obj_t* scroll_track_ = nullptr;
     lv_obj_t* scroll_thumb_ = nullptr;
     lv_obj_t* hint_ = nullptr;

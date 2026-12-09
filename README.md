@@ -49,7 +49,11 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   | Quiet launcher | Off | On |
 
   Cada valor se cambia en la pantalla (`Z`/`C` elige la columna, `ENTER` el valor) y se guarda
-  al momento en `~/.config/zeropower/profiles.conf`; si es el perfil de ahora, se pone ya. Wi-Fi,
+  al momento en `~/.config/zeropower/profiles.conf`; si es el perfil de ahora, se pone ya. Con
+  *Auto profiles* encendido, esos ajustes llevan una marca azul en las demás listas, y cambiarlos
+  allí a mano también los guarda **en el perfil del modo de ahora** (como en un portátil): si
+  enciendes el Bluetooth yendo con batería, el perfil de batería pasa a tenerlo encendido y no se
+  pierde al enchufar y desenchufar. Wi-Fi,
   Tailscale, la memoria de la GPU y las salidas de 5 V no entran a propósito: cortar la red por
   sorpresa, reiniciar o dejar sin corriente un Cap. Si sudo pide contraseña, `zeropowerd` la
   pide en la pantalla en cuanto está encendida (con el teclado en exclusiva, para que lo tecleado
