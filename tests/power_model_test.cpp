@@ -32,7 +32,8 @@ void test_catalog() {
         CHECK(power::find_setting(info.key) == &info);
     }
     CHECK(power::find_setting("nope") == nullptr);
-    CHECK(power::settings_in(power::Group::Hardware).size() == 12);
+    CHECK(power::settings_in(power::Group::Hardware).size() == 11);
+    CHECK(power::settings_in(power::Group::Danger).size() == 1);
     CHECK(power::settings_in(power::Group::Saving).size() == 7);
     CHECK(power::settings_in(power::Group::Services).size() == 8);
 

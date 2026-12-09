@@ -72,6 +72,9 @@ void ScreenManager::show_page(model::AppPage page) {
         case model::AppPage::Profiles:
             next = std::make_unique<screen::ProfilesScreen>(view_model_, assets_);
             break;
+        case model::AppPage::Danger:
+            next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Danger);
+            break;
         case model::AppPage::Saving:
             next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Saving);
             break;

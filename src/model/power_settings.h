@@ -11,7 +11,8 @@
 namespace power {
 
 // Las tres listas de ajustes del menú.
-enum class Group { Hardware, Services, Saving };
+// Danger: lo que puede dejar el aparato sin arrancar (undervolt, overclock), aparte y con aviso.
+enum class Group { Hardware, Services, Saving, Danger };
 
 // Quién aplica un ajuste:
 // - System: el ayudante con root (`zeropower-helper set`), que lo deja puesto en el sistema

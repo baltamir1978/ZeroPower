@@ -67,6 +67,7 @@ HelpPage help_page_for(model::AppPage page) {
         case model::AppPage::Hardware:
         case model::AppPage::Services:
         case model::AppPage::Saving:
+        case model::AppPage::Danger:
             return {"SETTINGS", kSettingsRows.data(), kSettingsRows.size()};
         case model::AppPage::Home:
         default:

@@ -24,6 +24,8 @@ const char* title_for_page(model::AppPage page) {
             return "Power saving";
         case model::AppPage::Profiles:
             return "Profiles";
+        case model::AppPage::Danger:
+            return "Danger Zone";
         case model::AppPage::Home:
         default:
             return "Power";
@@ -92,8 +94,10 @@ model::AppPage BaseViewModel::page_for_menu(int index) {
         case 3:
             return model::AppPage::Services;
         case 4:
-        default:
             return model::AppPage::Saving;
+        case 5:
+        default:
+            return model::AppPage::Danger;
     }
 }
 

@@ -87,8 +87,6 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     la decide el planificador; *Powersave* se queda en la mínima y *Performance* en la máxima.
     En reposo no cambia nada (medido: la CPU ya está a 600 MHz y dormida). Vale ya mismo y tras
     reiniciar (`/etc/tmpfiles.d/zeropower-governor.conf`).
-  - **CPU tuning** (desde la 0.2.2): undervolt u overclock. **Bajo tu responsabilidad**: ver
-    [CPU tuning: undervolt y overclock](#cpu-tuning-undervolt-y-overclock) antes de tocarlo.
   - **Status LED**: el LED verde de actividad del módulo CM0 (~4 mA).
   - **Grove 5V** y **GPIO 5V**: los 5 V del puerto Grove y de los pines GPIO (para los Caps).
     Al arrancar están apagados; una app para un Cap puede encender el de GPIO por su cuenta.
@@ -128,7 +126,20 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     de seguridad para cuando el lanzador no la apaga (también dentro de las apps: si ves vídeos
     largos sin tocar nada, súbelo o ponlo en *Never*).
 
-## CPU tuning: undervolt y overclock
+- **Danger Zone** (desde la 0.2.2, en rojo en el menú): **CPU tuning**, undervolt u overclock.
+  Bajo tu responsabilidad: lee [Danger Zone](#danger-zone-undervolt-y-overclock) antes de tocarlo.
+
+Cada ajuste se queda puesto en el propio sistema (servicios desactivados, una regla de `udev`,
+`config.txt`, la radio del wifi), así que sobrevive a los reinicios sin que nada tenga que
+volver a aplicarlo. Tres segundos después de cada cambio, la línea de abajo dice **cuánta RAM
+ha liberado** (o gastado): «Bluetooth: On · RAM free -8 MB».
+
+**Volver a fábrica**: en *Hardware* o *Services*, `R` dos veces devuelve todos los ajustes del
+sistema a como estaban antes de ZeroPower, sin desinstalarla. Las opciones de *Power saving* no
+cambian. **Al desinstalar ZeroPower, también vuelve todo a como estaba.**
+
+
+## Danger Zone: undervolt y overclock
 
 > [!WARNING]
 > **Bajo tu responsabilidad.** Cambiar el voltaje o la frecuencia del procesador puede colgar el
@@ -146,7 +157,7 @@ máximo):
 |---|---|---|---|---|---|
 | Stock | — | 1,275-1,29 V | ~197 mA | 731 mA a 1000 MHz | 64 °C en 1 min |
 | Undervolt −25 mV | `over_voltage=-1` | — | — | — | — |
-| Undervolt −50 mV | `over_voltage=-2` | 1,25 V | igual | 720 mA a 1000 MHz, 601 a 800 (−2 a −5 %) | 62-67 °C |
+| Undervolt −50 mV | `over_voltage=-2` | 1,25 V | igual (199-200 mA) | 720 mA a 1000 MHz, 601 a 800 (−2 a −5 %) | 62-67 °C |
 | Overclock 1100 | `arm_freq=1100` | 1,294 V | ~211 mA (+14) | 853 mA (+17 %) | 77 °C en 2 min |
 | Overclock 1200 | `arm_freq=1200` y `over_voltage=2` | 1,344 V | ~216 mA (+19) | 1004 mA (+37 %) | 77 °C en 1 min |
 
@@ -161,23 +172,13 @@ máximo):
 
 **Deshacerlo:**
 
-1. Si arranca: *CPU tuning* → *Stock* y reiniciar, o `R` dos veces en Hardware (vuelve todo a
-   fábrica), o desinstalar ZeroPower. Por SSH:
+1. Si arranca: *Danger Zone* → *CPU tuning* → *Stock* y reiniciar, o `R` dos veces en Hardware
+   (vuelve **todo** a fábrica), o desinstalar ZeroPower. Por SSH:
    `sudo /usr/lib/zeropower/zeropower-helper set cpu_tuning stock && sudo reboot`.
 2. **Si no arranca o se cuelga**: apágalo, saca la tarjeta SD y ponla en un ordenador. En la
    partición pequeña (`bootfs`, en FAT: se abre en Windows, macOS y Linux) edita `config.txt` y
    borra el bloque del final, desde la línea `# ZeroPower tuning: …` hasta `# ZeroPower end`,
    ambas incluidas. Guarda, expulsa la tarjeta y vuelve a ponerla. ZeroPower lo verá como *Stock*.
-
-Cada ajuste se queda puesto en el propio sistema (servicios desactivados, una regla de `udev`,
-`config.txt`, la radio del wifi), así que sobrevive a los reinicios sin que nada tenga que
-volver a aplicarlo. Tres segundos después de cada cambio, la línea de abajo dice **cuánta RAM
-ha liberado** (o gastado): «Bluetooth: On · RAM free -8 MB».
-
-**Volver a fábrica**: en *Hardware* o *Services*, `R` dos veces devuelve todos los ajustes del
-sistema a como estaban antes de ZeroPower, sin desinstalarla. Las opciones de *Power saving* no
-cambian. **Al desinstalar ZeroPower, también vuelve todo a como estaba.**
-
 ## El interruptor USB del lateral
 
 El interruptor del lateral izquierdo (*Host* / *Slave*) no se puede mover por software, pero

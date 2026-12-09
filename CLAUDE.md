@@ -170,7 +170,10 @@ hub `1d6b`).
     731 → 720 mA a 1000 MHz y 632 → 601 a 800. Overclock 1100 (sin `over_voltage`: el firmware
     pone 1,294 V) → reposo +14 mA, carga 853 mA, 77 °C en 2 min; 1200 con `over_voltage=2` (1,344 V)
     → reposo +19 mA, carga 1004 mA, 77 °C en 1 min. Estables en esas pruebas, sin `throttled`.
-    Disclaimer y cómo deshacerlo en el README. cpzero queda en Stock.
+    Disclaimer y cómo deshacerlo en el README. cpzero queda en Stock. Va en su propio grupo,
+    **Danger Zone** (`Group::Danger`, `AppPage::Danger`, sexta entrada del menú en rojo, tarjetas a
+    18 px; la fila elegida también en rojo): lo pidió Bruno. En reposo el undervolt no cambia nada
+    (199-200 mA frente a 197-202 de serie).
   - **CPU max speed ya no va en `config.txt`** (era `arm_freq`: con el perfil de batería al
     arrancar, enchufado no podía pasar de 800 hasta reiniciar, y chocaba con el overclock): va
     por `scaling_max_freq` y `/etc/tmpfiles.d/zeropower-cpumax.conf` (cpufreq está dentro del

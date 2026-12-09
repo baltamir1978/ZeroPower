@@ -25,13 +25,17 @@ constexpr std::array<Entry, viewmodel::BaseViewModel::kMenuCount> kEntries = {{
     {"Hardware", "Radios, ports, GPU"},
     {"Services", "In the background"},
     {"Power saving", "Screen off, low batt"},
+    // En rojo: lo que puede dejar el aparato sin arrancar.
+    {"Danger Zone", "Undervolt, overclock"},
 }};
 
 constexpr int32_t kMargin = 10;
 constexpr int32_t kTop = 4;
-constexpr int32_t kCardGap = 2;
+constexpr int32_t kCardGap = 1;
 constexpr int32_t kCardWidth = view::kScreenWidth - 2 * kMargin;
-constexpr int32_t kCardHeight = 20; // cinco tarjetas y la pista caben en 140 px
+constexpr int32_t kCardHeight = 18; // seis tarjetas y la pista caben en 140 px
+constexpr std::size_t kDangerEntry = 5;
+const lv_color_t kDangerColor = lv_color_hex(0xE53935);
 
 } // namespace
 
@@ -43,7 +47,7 @@ HomeScreen::HomeScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& 
 HomeScreen::~HomeScreen() = default;
 
 void HomeScreen::build_content(lv_obj_t* content) {
-    const lv_font_t* name_font = assets().load_standard_font(16);
+    const lv_font_t* name_font = assets().load_standard_font(15);
     const lv_font_t* subtitle_font = assets().load_standard_font(12, app::StandardFontWeight::Regular);
     const lv_font_t* hint_font = assets().load_standard_font(11, app::StandardFontWeight::Regular);
 
@@ -91,10 +95,12 @@ void HomeScreen::refresh() {
 
     for (std::size_t i = 0; i < cards_.size(); ++i) {
         const bool is_selected = static_cast<int>(i) == selected;
-        lv_obj_set_style_bg_color(cards_[i], is_selected ? colors.primary : colors.surface, 0);
-        lv_obj_set_style_border_color(cards_[i], is_selected ? colors.primary : colors.border, 0);
+        const bool danger = i == kDangerEntry;
+        const lv_color_t accent = danger ? kDangerColor : colors.primary;
+        lv_obj_set_style_bg_color(cards_[i], is_selected ? accent : colors.surface, 0);
+        lv_obj_set_style_border_color(cards_[i], is_selected || danger ? accent : colors.border, 0);
         // Sobre el color de selección el texto va con el color de fondo, que contrasta.
-        lv_obj_set_style_text_color(names_[i], is_selected ? colors.background : colors.text, 0);
+        lv_obj_set_style_text_color(names_[i], is_selected ? colors.background : (danger ? accent : colors.text), 0);
         lv_obj_set_style_text_color(
             subtitles_[i], is_selected ? colors.background : colors.text_disabled, 0);
     }

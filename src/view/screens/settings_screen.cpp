@@ -616,7 +616,8 @@ void SettingsScreen::refresh() {
         const bool selected = index == row_;
         lv_obj_remove_flag(row_boxes_[i], LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_bg_opa(row_boxes_[i], selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_color(row_boxes_[i], colors.primary, 0);
+        // En la Danger Zone la fila elegida va en rojo, como su entrada en el menú.
+        lv_obj_set_style_bg_color(row_boxes_[i], group_ == power::Group::Danger ? kErrorColor : colors.primary, 0);
         set_text(row_titles_[i], info.title);
 
         std::string text;
