@@ -162,6 +162,22 @@ hub `1d6b`).
   - **SD card writes** (`sd_writes`, Services): `commit=60` en la raíz (`/etc/fstab` con awk sólo en
     la línea de «/», `daemon-reload` y `remount`). Probado en cpzero ida y vuelta (`findmnt --verify`
     sin avisos). En cpzero quedan puestos este y *Logs in RAM*.
+  - **CPU tuning** (`cpu_tuning`: stock, uv1, uv2, oc1100, oc1200; `risky`: doble ENTER con aviso
+    en rojo). Bloque `# ZeroPower tuning … # ZeroPower end` al final de `config.txt` (vale al
+    reiniciar). Medido en cpzero con reinicios: el firmware fija el voltaje según `arm_freq` y
+    **no lo baja en reposo** (1,275 V a 600 y a 1000 MHz); `over_voltage_min=-2` no hace nada
+    (1,2875 V); `over_voltage=-2` → 1,25 V y `-4` también 1,25 V (suelo). Reposo igual; con carga
+    731 → 720 mA a 1000 MHz y 632 → 601 a 800. Overclock 1100 (sin `over_voltage`: el firmware
+    pone 1,294 V) → reposo +14 mA, carga 853 mA, 77 °C en 2 min; 1200 con `over_voltage=2` (1,344 V)
+    → reposo +19 mA, carga 1004 mA, 77 °C en 1 min. Estables en esas pruebas, sin `throttled`.
+    Disclaimer y cómo deshacerlo en el README. cpzero queda en Stock.
+  - **CPU max speed ya no va en `config.txt`** (era `arm_freq`: con el perfil de batería al
+    arrancar, enchufado no podía pasar de 800 hasta reiniciar, y chocaba con el overclock): va
+    por `scaling_max_freq` y `/etc/tmpfiles.d/zeropower-cpumax.conf` (cpufreq está dentro del
+    kernel: existe al correr tmpfiles), con el valor pedido en `/var/lib/zeropower/cpu_max`.
+    Opciones 1100/1200 para el overclock (el kernel las deja en la máxima si no lo hay).
+    `sync` (postinst) pasa el bloque viejo `# ZeroPower / arm_freq=` al sistema nuevo: probado en
+    cpzero. Bajar de 600 MHz no se ofrece (no ahorra: en reposo la CPU está parada).
   - **Wi-Fi power save: no se añade.** Probado en cpzero reconectando con `802-11-wireless.powersave`
     2 (desactivado) y 3 (activado): 193-196 mA de mediana en los tres casos. `nmcli device reapply`
     no puede cambiarlo: hay que reconectar (`nmcli connection up`).

@@ -160,10 +160,24 @@ get_status_led() {
     grep -q '\[none\]' "$LEDS/ACT/trigger" && [ "$(cat "$LEDS/ACT/brightness")" -eq 0 ] && echo off || echo on
 }
 
+# El tope de velocidad va por cpufreq (scaling_max_freq), ya mismo y al arrancar con
+# systemd-tmpfiles: así no depende de reiniciar y deja arm_freq de config.txt para el overclock
+# (CPU tuning). Hasta la 0.2.2 se guardaba como arm_freq en un bloque «# ZeroPower» de
+# config.txt: si está, se lee de ahí y `sync` lo pasa al sistema nuevo.
+CPUMAX_TMPFILES=/etc/tmpfiles.d/zeropower-cpumax.conf
+LEGACY_CPUMAX_RE='\n?\n# ZeroPower\n\[all\]\narm_freq=(\d+)\n'
+
+legacy_cpu_max() {
+    LC_ALL=C perl -0777 -ne "print \$1 if /$LEGACY_CPUMAX_RE/" "$(config_txt)" 2>/dev/null
+}
+
 get_cpu_max() {
-    local v
-    v=$(grep -E '^[[:space:]]*arm_freq=' "$(config_txt)" 2>/dev/null | tail -1 | cut -d= -f2 | tr -dc 0-9)
-    echo "${v:-1000}"
+    local v f
+    [ -f "$STATE_DIR/cpu_max" ] && { cat "$STATE_DIR/cpu_max"; return; }
+    v=$(legacy_cpu_max)
+    [ -n "$v" ] && { echo "$v"; return; }
+    f=$(cat "$CPUFREQ/policy0/scaling_max_freq" 2>/dev/null)
+    echo $(( ${f:-1000000} / 1000 ))
 }
 
 # Cada cuánto escribe ext4 en la SD lo pendiente (commit=, 5 s de fábrica). Va en las opciones
@@ -206,6 +220,7 @@ get_cpu_governor() {
 get_value() {
     case "$1" in
         cpu_governor) get_cpu_governor ;;
+        cpu_tuning) get_cpu_tuning ;;
         sd_writes) get_sd_writes ;;
         ethernet) get_ethernet ;;
         wifi) get_wifi ;;
@@ -224,7 +239,7 @@ get_value() {
     esac
 }
 
-KEYS="ethernet wifi bluetooth hdmi_desktop gpu_mem tailscale $SERVICE_KEYS journal_ram sd_writes cpu_max cpu_governor status_led grove_5v gpio_5v"
+KEYS="ethernet wifi bluetooth hdmi_desktop gpu_mem tailscale $SERVICE_KEYS journal_ram sd_writes cpu_max cpu_governor cpu_tuning status_led grove_5v gpio_5v"
 RESTORE_KEYS="$KEYS extra_services"
 
 status() {
@@ -355,7 +370,11 @@ set_hdmi_desktop() {
 # Al instalar o actualizar (postinst): pone la regla de red si el escritorio ya estaba
 # apagado (por una versión anterior o a mano), para no tener que apagarlo otra vez.
 sync_rules() {
+    local v
     [ "$(get_hdmi_desktop)" = off ] && set_network_rule on
+    # De la 0.2.2 o antes: el tope de velocidad en config.txt pasa a cpufreq.
+    v=$(legacy_cpu_max)
+    [ -n "$v" ] && set_cpu_max "$v"
     return 0
 }
 
@@ -482,28 +501,66 @@ set_status_led() {
 set_cpu_max() {
     local cfg p
     case "$1" in
-        600|800|1000) ;;
-        *) die "cpu_max: 600|800|1000" ;;
+        600|800|1000|1100|1200) ;;
+        *) die "cpu_max: 600|800|1000|1100|1200" ;;
     esac
-    # Ya mismo (cpufreq) y al arrancar (arm_freq en config.txt).
+    cfg=$(config_txt)
+    mkdir -p "$STATE_DIR"
+    # El bloque viejo (arm_freq) fuera: el tope ya no va en config.txt.
+    if [ -f "$cfg" ] && [ -n "$(legacy_cpu_max)" ]; then
+        [ -f "$STATE_DIR/config.txt.orig" ] || cp -a "$cfg" "$STATE_DIR/config.txt.orig"
+        LC_ALL=C perl -0777 -pi -e "s/$LEGACY_CPUMAX_RE/\n/g" "$cfg"
+    fi
+    # Ya mismo; el kernel lo deja en la máxima que haya si se pide más (1100/1200 sin overclock).
     for p in "$CPUFREQ"/policy*; do
         [ -f "$p/scaling_max_freq" ] && echo "$(($1 * 1000))" > "$p/scaling_max_freq"
     done
+    echo "$1" > "$STATE_DIR/cpu_max"
+    {
+        echo "# ZeroPower: CPU max speed at boot (zeropower-helper set cpu_max)"
+        for p in "$CPUFREQ"/policy*; do
+            echo "w $p/scaling_max_freq - - - - $(($1 * 1000))"
+        done
+    } > "$CPUMAX_TMPFILES"
+}
+
+# --- CPU tuning: undervolt u overclock (config.txt, vale al reiniciar) ---------------------
+# Uno u otro, nunca los dos: se comparten over_voltage. Medido en cpzero (9-dic-2026): el
+# firmware fija un voltaje según arm_freq y no lo baja en reposo; con over_voltage=-2 baja a
+# 1,25 V y de ahí no pasa (-4 da lo mismo). Ni force_turbo ni over_voltage por encima de 2.
+TUNING_BEGIN="# ZeroPower tuning: delete from here to «# ZeroPower end» to undo (see README)"
+TUNING_END="# ZeroPower end"
+
+get_cpu_tuning() {
+    local block
+    block=$(sed -n "/^# ZeroPower tuning/,/^# ZeroPower end/p" "$(config_txt)" 2>/dev/null)
+    case "$block" in
+        *arm_freq=1200*) echo oc1200 ;;
+        *arm_freq=1100*) echo oc1100 ;;
+        *over_voltage=-2*) echo uv2 ;;
+        *over_voltage=-1*) echo uv1 ;;
+        *) echo stock ;;
+    esac
+}
+
+set_cpu_tuning() {
+    local cfg lines
+    case "$1" in
+        stock) lines="" ;;
+        uv1) lines="over_voltage=-1" ;;
+        uv2) lines="over_voltage=-2" ;;
+        oc1100) lines="arm_freq=1100" ;;
+        oc1200) lines="arm_freq=1200\nover_voltage=2" ;;
+        *) die "cpu_tuning: stock|uv1|uv2|oc1100|oc1200" ;;
+    esac
     cfg=$(config_txt)
     [ -f "$cfg" ] || die "no config.txt"
     mkdir -p "$STATE_DIR"
     [ -f "$STATE_DIR/config.txt.orig" ] || cp -a "$cfg" "$STATE_DIR/config.txt.orig"
-    # 1000 MHz es lo de fábrica: se quita el bloque que añadió ZeroPower (si lo hay) y, sin
-    # línea que cambiar, no hace falta añadirla.
-    if [ "$1" = 1000 ]; then
-        # El bloque se añadió con una línea en blanco delante: se quita también, o cada vuelta
-        # a 1000 dejaría otra línea en blanco al final.
-        LC_ALL=C perl -0777 -pi -e 's/\n?\n# ZeroPower\n\[all\]\narm_freq=\d+\n/\n/g' "$cfg"
-    fi
-    if grep -qE '^[[:space:]]*arm_freq=' "$cfg"; then
-        sed -i -E "s/^[[:space:]]*arm_freq=.*/arm_freq=$1/" "$cfg"
-    elif [ "$1" != 1000 ]; then
-        printf '\n# ZeroPower\n[all]\narm_freq=%s\n' "$1" >> "$cfg"
+    # Fuera el bloque que hubiera (con la línea en blanco de delante) y, si toca, uno nuevo al final.
+    LC_ALL=C perl -0777 -pi -e 's/\n?\n# ZeroPower tuning[^\n]*\n.*?# ZeroPower end\n/\n/s' "$cfg"
+    if [ -n "$lines" ]; then
+        printf '\n%s\n[all]\n%b\n%s\n' "$TUNING_BEGIN" "$lines" "$TUNING_END" >> "$cfg"
     fi
     sync
 }
@@ -534,6 +591,7 @@ set_value() {
     remember_original "$1"
     case "$1" in
         cpu_governor) set_cpu_governor "$2" ;;
+        cpu_tuning) set_cpu_tuning "$2" ;;
         sd_writes) set_sd_writes "$2" ;;
         ethernet) set_ethernet "$2" ;;
         wifi) set_wifi "$2" ;;
@@ -591,7 +649,10 @@ restore() {
         case "$k" in grove_5v|gpio_5v) continue ;; esac
         [ "$(get_value "$k")" = "$v" ] || set_value "$k" "$v"
     done
-    rm -f "$LED_RULE"
+    rm -f "$LED_RULE" "$CPUMAX_TMPFILES" "$GOV_TMPFILES"
+    for f in "$CPUFREQ"/policy*; do
+        [ -f "$f/cpuinfo_max_freq" ] && cat "$f/cpuinfo_max_freq" > "$f/scaling_max_freq"
+    done
     udevadm control --reload 2>/dev/null
     set_network_rule off
     rm -rf "$STATE_DIR"

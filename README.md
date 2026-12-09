@@ -78,14 +78,17 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     | 64 MB (de fábrica) | — | sí | sí |
 
     Vale tras reiniciar (la pista lo dice: *Needs restart*); es el único ajuste que lo necesita.
-  - **CPU max speed**: 1000 (de fábrica), 800 o 600 MHz. Vale ya mismo y tras reiniciar
-    (`arm_freq` en `config.txt`). Las apps van más lentas, pero los ratos de mucho trabajo
-    gastan menos; en reposo, a 600 MHz, sólo ~5 mA.
+  - **CPU max speed**: 1000 (de fábrica), 800 o 600 MHz; 1100 y 1200 sólo con un overclock
+    (*CPU tuning*). Vale ya mismo y tras reiniciar (desde la 0.2.2 va por `cpufreq`, con
+    `/etc/tmpfiles.d/zeropower-cpumax.conf`; antes era `arm_freq` en `config.txt` y al actualizar
+    se pasa solo). Las apps van más lentas, pero los ratos de mucho trabajo gastan menos.
   - **CPU governor** (desde la 0.2.2): cómo elige la CPU su velocidad. *On demand* (de fábrica)
     sube rápido; *Conservative* sube poco a poco (gasta menos con trabajo ligero); *Schedutil*
     la decide el planificador; *Powersave* se queda en la mínima y *Performance* en la máxima.
     En reposo no cambia nada (medido: la CPU ya está a 600 MHz y dormida). Vale ya mismo y tras
     reiniciar (`/etc/tmpfiles.d/zeropower-governor.conf`).
+  - **CPU tuning** (desde la 0.2.2): undervolt u overclock. **Bajo tu responsabilidad**: ver
+    [CPU tuning: undervolt y overclock](#cpu-tuning-undervolt-y-overclock) antes de tocarlo.
   - **Status LED**: el LED verde de actividad del módulo CM0 (~4 mA).
   - **Grove 5V** y **GPIO 5V**: los 5 V del puerto Grove y de los pines GPIO (para los Caps).
     Al arrancar están apagados; una app para un Cap puede encender el de GPIO por su cuenta.
@@ -124,6 +127,47 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     sin tocar una tecla, la apaga el propio servicio; la siguiente tecla la enciende. Es la red
     de seguridad para cuando el lanzador no la apaga (también dentro de las apps: si ves vídeos
     largos sin tocar nada, súbelo o ponlo en *Never*).
+
+## CPU tuning: undervolt y overclock
+
+> [!WARNING]
+> **Bajo tu responsabilidad.** Cambiar el voltaje o la frecuencia del procesador puede colgar el
+> aparato, hacer que no arranque o **corromper la tarjeta SD** (y perder lo que haya en ella). Un
+> aparato que funciona bien con un valor puede fallar otro día, con calor o con otra carga. Si no
+> sabes para qué lo quieres, déjalo en *Stock*. ZeroPower no usa `force_turbo` ni sube el voltaje
+> más de 50 mV (`over_voltage=2`).
+
+Vale **al reiniciar**: va en `config.txt`, que el firmware lee antes de arrancar Linux. Para
+elegirlo hay que pulsar `ENTER` dos veces (la primera sólo avisa). Opciones, medidas en un
+Cardputer Zero el 9-dic-2026 (pantalla apagada y Wi-Fi encendido; carga = los cuatro núcleos al
+máximo):
+
+| CPU tuning | `config.txt` | Voltaje | Reposo | Con carga | Temperatura con carga |
+|---|---|---|---|---|---|
+| Stock | — | 1,275-1,29 V | ~197 mA | 731 mA a 1000 MHz | 64 °C en 1 min |
+| Undervolt −25 mV | `over_voltage=-1` | — | — | — | — |
+| Undervolt −50 mV | `over_voltage=-2` | 1,25 V | igual | 720 mA a 1000 MHz, 601 a 800 (−2 a −5 %) | 62-67 °C |
+| Overclock 1100 | `arm_freq=1100` | 1,294 V | ~211 mA (+14) | 853 mA (+17 %) | 77 °C en 2 min |
+| Overclock 1200 | `arm_freq=1200` y `over_voltage=2` | 1,344 V | ~216 mA (+19) | 1004 mA (+37 %) | 77 °C en 1 min |
+
+- **El firmware fija el voltaje al arrancar según la frecuencia máxima y no lo baja en reposo**:
+  por eso el overclock gasta más también sin hacer nada, y el undervolt no ahorra en reposo.
+  De 1,25 V no baja (con `over_voltage=-4` da lo mismo que con `-2`); `over_voltage_min` no
+  hace nada en este aparato. Bajar de 600 MHz tampoco ahorra: en reposo la CPU está parada.
+- El undervolt de −25 mV no se midió aparte (es la mitad del de −50).
+- Con overclock, sube también *CPU max speed* a 1100 o 1200, o el tope lo dejará en 1000.
+- Con carga larga, el overclock llega a los 80 °C a los que el procesador empieza a frenarse
+  solo: sin disipador, en ratos largos rinde menos de lo que dice.
+
+**Deshacerlo:**
+
+1. Si arranca: *CPU tuning* → *Stock* y reiniciar, o `R` dos veces en Hardware (vuelve todo a
+   fábrica), o desinstalar ZeroPower. Por SSH:
+   `sudo /usr/lib/zeropower/zeropower-helper set cpu_tuning stock && sudo reboot`.
+2. **Si no arranca o se cuelga**: apágalo, saca la tarjeta SD y ponla en un ordenador. En la
+   partición pequeña (`bootfs`, en FAT: se abre en Windows, macOS y Linux) edita `config.txt` y
+   borra el bloque del final, desde la línea `# ZeroPower tuning: …` hasta `# ZeroPower end`,
+   ambas incluidas. Guarda, expulsa la tarjeta y vuelve a ponerla. ZeroPower lo verá como *Stock*.
 
 Cada ajuste se queda puesto en el propio sistema (servicios desactivados, una regla de `udev`,
 `config.txt`, la radio del wifi), así que sobrevive a los reinicios sin que nada tenga que

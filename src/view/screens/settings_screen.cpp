@@ -363,8 +363,10 @@ bool SettingsScreen::handle_key(uint32_t key) {
 
 void SettingsScreen::apply_value(const power::SettingInfo& info, const std::string& target) {
     const bool losing_remote = info.warn_remote && target == "off";
-    if (losing_remote && confirm_key_ != info.key) {
-        // Wi-Fi o Tailscale: el primer intento sólo avisa; el segundo apaga.
+    const bool risky = info.risky && target != info.default_value;
+    if ((losing_remote || risky) && confirm_key_ != info.key) {
+        // Wi-Fi o Tailscale (apagar) y CPU tuning (salir de fábrica): el primer intento sólo
+        // avisa; el segundo lo hace.
         if (!is_toggle(info)) {
             pending_[info.key] = target;
         }
@@ -674,7 +676,11 @@ void SettingsScreen::refresh() {
 
     std::string status;
     lv_color_t status_color = colors.text_disabled;
-    if (!confirm_key_.empty()) {
+    const power::SettingInfo* confirming = confirm_key_.empty() ? nullptr : power::find_setting(confirm_key_);
+    if (confirming && confirming->risky) {
+        status = "May crash or corrupt the SD. ENTER again to apply.";
+        status_color = kErrorColor;
+    } else if (!confirm_key_.empty()) {
         status = "Remote access will be lost. Press again to turn off.";
         status_color = kWarnColor;
     } else if (confirm_restore_) {

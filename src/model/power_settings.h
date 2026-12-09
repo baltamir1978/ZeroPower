@@ -34,6 +34,9 @@ struct SettingInfo {
     const char* default_value; // el de un sistema recién instalado
     bool needs_reboot = false;
     bool warn_remote = false; // al apagarlo se puede perder el acceso remoto (Tailscale, Wi-Fi)
+    // Arriesgado (undervolt, overclock): cualquier valor que no sea el de fábrica pide otra
+    // pulsación con un aviso, como apagar el Wi-Fi.
+    bool risky = false;
 };
 
 // Todos los ajustes, en el orden en que salen.
