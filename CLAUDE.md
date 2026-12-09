@@ -135,7 +135,7 @@ hub `1d6b`).
 
 ## Estado
 
-- **0.2.2 (9-dic-2026): CPU governor y un servicio más ligero.** Bruno pidió repasar la app para
+- **0.2.2 (9-dic-2026): CPU governor, Deep sleep, interfaz nueva y más.** Release v0.2.2 y **enviada a la tienda: [#1454](https://github.com/CardputerZero/packages/pull/1454)**. Bruno pidió repasar la app para
   ahorrar más. Medido en cpzero (pantalla apagada, con batería, interruptor USB en Slave): **~192 mA
   en reposo**; el governor no cambia nada en reposo (ondemand, conservative, schedutil y powersave
   dan lo mismo: la CPU ya está a 600 MHz y dormida), pausar lanzador y audio sólo 4 mA (el perfil
