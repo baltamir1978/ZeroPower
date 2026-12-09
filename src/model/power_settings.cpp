@@ -203,4 +203,16 @@ std::string daemon_config_text(const DaemonConfig& config) {
     return out.str();
 }
 
+std::map<std::string, std::string> daemon_config_values(const DaemonConfig& config) {
+    return {
+        {"idle_audio", config.idle_audio ? "on" : "off"},
+        {"idle_launcher", config.idle_launcher ? "on" : "off"},
+        {"idle_delay", std::to_string(config.idle_delay_s)},
+        {"quiet_launcher", config.quiet_launcher ? "on" : "off"},
+        {"low_battery", std::to_string(config.low_battery_percent)},
+        {"screen_timeout", std::to_string(config.screen_timeout_s)},
+        {"desktop_unplug", std::to_string(config.desktop_unplug_min)},
+    };
+}
+
 } // namespace power

@@ -21,6 +21,9 @@ public:
     bool show(const std::string& image, const std::string& device = "/dev/fb0");
     // Vuelve a poner lo que había antes de show().
     void restore();
+    // Un rectángulo de un color (RGB565) encima de lo que se ve: los puntos de la contraseña
+    // que zeropowerd pide al cambiar de perfil. false si no se puede escribir.
+    bool fill(int x, int y, int w, int h, std::uint16_t color, const std::string& device = "/dev/fb0");
     bool shown() const {
         return !saved_.empty();
     }

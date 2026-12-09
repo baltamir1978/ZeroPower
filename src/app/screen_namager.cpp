@@ -8,6 +8,7 @@
 
 #include "home_screen.h"
 #include "battery_screen.h"
+#include "profiles_screen.h"
 #include "settings_screen.h"
 
 namespace app {
@@ -67,6 +68,9 @@ void ScreenManager::show_page(model::AppPage page) {
             break;
         case model::AppPage::Services:
             next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Services);
+            break;
+        case model::AppPage::Profiles:
+            next = std::make_unique<screen::ProfilesScreen>(view_model_, assets_);
             break;
         case model::AppPage::Saving:
             next = std::make_unique<screen::SettingsScreen>(view_model_, assets_, power::Group::Saving);

@@ -4,7 +4,7 @@
 
 <p align="center"><b>Ahorro de batería y ajustes de energía para el M5Stack Cardputer Zero</b><br>En el lanzador del aparato se llama <b>Power</b>.</p>
 
-<p align="center"><img alt="versión: 0.1.9" src="https://img.shields.io/badge/versi%C3%B3n-0.1.9-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
+<p align="center"><img alt="versión: 0.2.0" src="https://img.shields.io/badge/versi%C3%B3n-0.2.0-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
 
 Ahorro de batería y ajustes de energía para el [M5Stack Cardputer Zero](https://docs.m5stack.com/)
 (Raspberry Pi CM0, 512 MB, pantalla de 320×170, Debian 13). En el lanzador se llama **Power**.
@@ -31,6 +31,28 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
   posición está el interruptor USB** del lateral (ver más abajo): en amarillo si está en
   *Host*, que gasta más; en verde si está en *Slave*. Y a su derecha, la **RAM libre** (la que
   las apps pueden usar sin tirar de la swap) y la total.
+- **Profiles** (desde la 0.2.0): un perfil para cuando está **enchufado** y otro para cuando va
+  **con batería**, como en los portátiles. Con *Auto profiles* encendido, al enchufar o
+  desenchufar el cargador (y tras 15 s quieto, para que un cable flojo no lo haga ir y venir)
+  `zeropowerd` pone los ajustes del perfil que toca. De fábrica:
+
+  | Ajuste | Enchufado | Con batería |
+  |---|---|---|
+  | CPU max speed | 1000 MHz | 800 MHz |
+  | USB Ethernet | On | Auto-suspend |
+  | Bluetooth | On | Off |
+  | HDMI desktop | On | Off |
+  | Status LED | On | Off |
+  | Daily apt updates | On (actualiza mientras carga) | Off |
+  | Screen timeout | 10 min | 2 min |
+  | Quiet launcher | Off | On |
+
+  Cada valor se cambia en la pantalla (`Z`/`C` elige la columna, `ENTER` el valor) y se guarda
+  al momento en `~/.config/zeropower/profiles.conf`; si es el perfil de ahora, se pone ya. Wi-Fi,
+  Tailscale, la memoria de la GPU y las salidas de 5 V no entran a propósito: cortar la red por
+  sorpresa, reiniciar o dejar sin corriente un Cap. Si sudo pide contraseña, `zeropowerd` la
+  pide en la pantalla en cuanto está encendida (con el teclado en exclusiva, para que lo tecleado
+  no llegue a la app que haya debajo; `ESC` lo deja para otra vez; no se guarda). Viene apagado.
 - **Hardware**:
   - **USB Ethernet**: *On*, *Auto-suspend* (el chip duerme si no hay cable: ~100 mA menos) u
     *Off* (desactivado).

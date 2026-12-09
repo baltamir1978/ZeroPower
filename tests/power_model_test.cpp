@@ -2,11 +2,14 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "key_chars.h"
 #include "power_logic.h"
+#include "power_profiles.h"
 #include "power_settings.h"
 #include "sudo_password.h"
 
 #include <cmath>
+#include <linux/input-event-codes.h>
 #include <cstdio>
 
 namespace {
@@ -274,6 +277,93 @@ void test_meminfo() {
     CHECK(power::ram_gain_text({}, after).empty());
 }
 
+void test_power_source() {
+    using power::PowerSource;
+    CHECK(power::source_from_status("Discharging") == PowerSource::Battery);
+    CHECK(power::source_from_status("Charging") == PowerSource::Plugged);
+    CHECK(power::source_from_status("Full") == PowerSource::Plugged);
+    CHECK(power::source_from_status("Not charging") == PowerSource::Plugged);
+    CHECK(power::source_from_status("") == PowerSource::Unknown);
+    CHECK(power::source_from_status("Unknown") == PowerSource::Unknown);
+
+    // Hace falta que se quede quieto 15 s; la primera vez que se sabe también cuenta.
+    power::SourceDebouncer d(15);
+    CHECK(d.update(0, PowerSource::Battery) == PowerSource::Unknown);
+    CHECK(d.update(10, PowerSource::Battery) == PowerSource::Unknown);
+    CHECK(d.update(15, PowerSource::Battery) == PowerSource::Battery);
+    CHECK(d.update(20, PowerSource::Battery) == PowerSource::Unknown); // sin cambio
+    // Un cable flojo: enchufado 5 s y vuelta a batería no cambia nada.
+    CHECK(d.update(30, PowerSource::Plugged) == PowerSource::Unknown);
+    CHECK(d.update(35, PowerSource::Battery) == PowerSource::Unknown);
+    CHECK(d.update(50, PowerSource::Plugged) == PowerSource::Unknown);
+    // Una lectura sin saber no corta la espera ni cambia nada.
+    CHECK(d.update(55, PowerSource::Unknown) == PowerSource::Unknown);
+    CHECK(d.update(65, PowerSource::Plugged) == PowerSource::Unknown); // la espera empezó otra vez en 65
+    CHECK(d.update(80, PowerSource::Plugged) == PowerSource::Plugged);
+    CHECK(d.stable() == PowerSource::Plugged);
+}
+
+void test_profiles() {
+    // Todos los valores de fábrica son opciones válidas de su ajuste, en los dos perfiles.
+    const auto defaults = power::default_profiles();
+    CHECK(!defaults.enabled);
+    for (const auto& key : power::profile_keys()) {
+        const auto* info = power::find_setting(key);
+        CHECK(info != nullptr);
+        CHECK(info && power::option_index(*info, defaults.plugged.at(key)) >= 0);
+        CHECK(info && power::option_index(*info, defaults.battery.at(key)) >= 0);
+    }
+    CHECK(defaults.plugged.at("bluetooth") == "on" && defaults.battery.at("bluetooth") == "off");
+    CHECK(defaults.plugged.at("hdmi_desktop") == "on" && defaults.battery.at("hdmi_desktop") == "off");
+    CHECK(!power::is_profile_key("wifi"));
+    CHECK(!power::is_profile_key("tailscale"));
+    CHECK(!power::is_profile_key("gpu_mem"));
+
+    // Ida y vuelta por el fichero; lo que no vale se queda como de fábrica.
+    auto p = defaults;
+    p.enabled = true;
+    p.battery["cpu_max"] = "600";
+    const auto back = power::profiles_from(power::parse_key_values(power::profiles_text(p)));
+    CHECK(back.enabled);
+    CHECK(back.battery.at("cpu_max") == "600");
+    CHECK(back.plugged.at("cpu_max") == "1000");
+    const auto bad = power::profiles_from(power::parse_key_values("auto=0\nbattery.cpu_max=42\nbattery.wifi=off\n"));
+    CHECK(!bad.enabled);
+    CHECK(bad.battery.at("cpu_max") == "800");
+    CHECK(bad.battery.count("wifi") == 0);
+
+    // Sólo lo que cambia, en orden; lo que el aparato no tiene o no se sabe, no.
+    const std::map<std::string, std::string> now = {
+        {"cpu_max", "1000"}, {"ethernet", "on"}, {"bluetooth", "on"}, {"hdmi_desktop", "absent"},
+        {"status_led", "off"}, {"screen_timeout", "600"}, {"quiet_launcher", "off"},
+    };
+    const auto changes = power::profile_changes(now, defaults.battery);
+    CHECK(changes.size() == 5);
+    CHECK(changes.size() == 5 && changes[0] == std::make_pair(std::string("cpu_max"), std::string("800")));
+    CHECK(changes.size() == 5 && changes[1].first == "ethernet" && changes[2].first == "bluetooth");
+    CHECK(changes.size() == 5 && changes[3].first == "screen_timeout" && changes[4].first == "quiet_launcher");
+    CHECK(power::profile_changes(now, defaults.plugged).size() == 1); // el LED
+}
+
+void test_key_chars() {
+    const auto table = power::cardputer_symbols_from("keycode 51 = ampersand\nkeycode 90 = comma\n# nada\n");
+    CHECK(table[51] == '&');
+    CHECK(table[90] == ',');
+    CHECK(table[52] == 0); // sólo lo del mapa
+    const auto fallback = power::cardputer_symbols_from("");
+    CHECK(fallback[51] == '&' && fallback[94] == ')');
+
+    CHECK(power::key_char(KEY_A, false, true, table) == 'a');
+    CHECK(power::key_char(KEY_A, true, true, table) == 'A');
+    CHECK(power::key_char(51, false, true, table) == '&');  // capa Sym del Cardputer
+    CHECK(power::key_char(51, false, false, table) == ','); // en un PC es la coma
+    CHECK(power::key_char(KEY_1, true, false, table) == '!');
+    CHECK(power::key_char(KEY_1, true, true, table) == '1'); // el Cardputer no tiene Shift+1
+    CHECK(power::key_char(KEY_SPACE, false, true, table) == ' ');
+    CHECK(power::key_char(KEY_ENTER, false, true, table) == 0);
+    CHECK(power::key_char(KEY_ESC, false, false, table) == 0);
+}
+
 int main() {
     test_catalog();
     test_key_values_and_daemon_config();
@@ -286,6 +376,9 @@ int main() {
     test_usb_switch();
     test_irq_count();
     test_meminfo();
+    test_power_source();
+    test_profiles();
+    test_key_chars();
     if (failures == 0) {
         std::printf("power_model_test: todo bien\n");
     }

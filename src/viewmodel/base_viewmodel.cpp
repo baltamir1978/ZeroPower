@@ -22,6 +22,8 @@ const char* title_for_page(model::AppPage page) {
             return "Services";
         case model::AppPage::Saving:
             return "Power saving";
+        case model::AppPage::Profiles:
+            return "Profiles";
         case model::AppPage::Home:
         default:
             return "Power";
@@ -84,10 +86,12 @@ model::AppPage BaseViewModel::page_for_menu(int index) {
         case 0:
             return model::AppPage::Battery;
         case 1:
-            return model::AppPage::Hardware;
+            return model::AppPage::Profiles;
         case 2:
-            return model::AppPage::Services;
+            return model::AppPage::Hardware;
         case 3:
+            return model::AppPage::Services;
+        case 4:
         default:
             return model::AppPage::Saving;
     }

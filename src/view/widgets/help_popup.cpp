@@ -44,6 +44,14 @@ constexpr std::array<HelpRow, 5> kSettingsRows = {{
     {"T", "Light / dark"},
 }};
 
+constexpr std::array<HelpRow, 5> kProfilesRows = {{
+    {"F / X", "Choose a row"},
+    {"Z / C", "Plugged in · On battery column"},
+    {"ENTER", "Change the value (saved at once)"},
+    {"ESC", "Back"},
+    {"T", "Light / dark"},
+}};
+
 struct HelpPage {
     const char* badge;
     const HelpRow* rows;
@@ -54,6 +62,8 @@ HelpPage help_page_for(model::AppPage page) {
     switch (page) {
         case model::AppPage::Battery:
             return {"BATTERY", kBatteryRows.data(), kBatteryRows.size()};
+        case model::AppPage::Profiles:
+            return {"PROFILES", kProfilesRows.data(), kProfilesRows.size()};
         case model::AppPage::Hardware:
         case model::AppPage::Services:
         case model::AppPage::Saving:

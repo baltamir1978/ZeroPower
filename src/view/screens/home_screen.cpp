@@ -21,6 +21,7 @@ struct Entry {
 // El orden tiene que coincidir con BaseViewModel::page_for_menu.
 constexpr std::array<Entry, viewmodel::BaseViewModel::kMenuCount> kEntries = {{
     {"Battery", "Draw, time left"},
+    {"Profiles", "Plugged in / battery"},
     {"Hardware", "Radios, ports, GPU"},
     {"Services", "In the background"},
     {"Power saving", "Screen off, low batt"},
@@ -28,9 +29,9 @@ constexpr std::array<Entry, viewmodel::BaseViewModel::kMenuCount> kEntries = {{
 
 constexpr int32_t kMargin = 10;
 constexpr int32_t kTop = 4;
-constexpr int32_t kCardGap = 3;
+constexpr int32_t kCardGap = 2;
 constexpr int32_t kCardWidth = view::kScreenWidth - 2 * kMargin;
-constexpr int32_t kCardHeight = 25;
+constexpr int32_t kCardHeight = 20; // cinco tarjetas y la pista caben en 140 px
 
 } // namespace
 

@@ -22,7 +22,7 @@ namespace viewmodel {
 class BaseViewModel {
 public:
     // Entradas del menú Home, en orden de aparición.
-    static constexpr int kMenuCount = 4;
+    static constexpr int kMenuCount = 5;
 
     BaseViewModel();
     ~BaseViewModel();

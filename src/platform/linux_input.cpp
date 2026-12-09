@@ -13,6 +13,8 @@
 #include <string>
 #include <sys/ioctl.h>
 #include <unistd.h>
+
+#include "key_chars.h"
 #endif
 
 #ifndef APP_KEY_INPUT_DEVICE
@@ -220,144 +222,12 @@ void key_event_cb(lv_event_t* event) {
 }
 
 #if !USE_DESKTOP
-// Letras y números tal cual (en minúscula: las pantallas aceptan las dos). La plantilla sólo
-// traducía las pocas teclas que usaba ZeroTVBGone, y en el aparato no llegaban M, O, R, D ni el
-// zoom aunque en el simulador (SDL) sí funcionaran.
-uint32_t map_evdev_char(uint16_t code) {
-    static constexpr struct {
-        uint16_t code;
-        char ch;
-    } kChars[] = {
-        {KEY_A, 'a'}, {KEY_B, 'b'}, {KEY_C, 'c'}, {KEY_D, 'd'}, {KEY_E, 'e'}, {KEY_F, 'f'},
-        {KEY_G, 'g'}, {KEY_H, 'h'}, {KEY_I, 'i'}, {KEY_J, 'j'}, {KEY_K, 'k'}, {KEY_L, 'l'},
-        {KEY_M, 'm'}, {KEY_N, 'n'}, {KEY_O, 'o'}, {KEY_P, 'p'}, {KEY_Q, 'q'}, {KEY_R, 'r'},
-        {KEY_S, 's'}, {KEY_T, 't'}, {KEY_U, 'u'}, {KEY_V, 'v'}, {KEY_W, 'w'}, {KEY_X, 'x'},
-        {KEY_Y, 'y'}, {KEY_Z, 'z'}, {KEY_0, '0'}, {KEY_1, '1'}, {KEY_2, '2'}, {KEY_3, '3'},
-        {KEY_4, '4'}, {KEY_5, '5'}, {KEY_6, '6'}, {KEY_7, '7'}, {KEY_8, '8'}, {KEY_9, '9'},
-        {KEY_MINUS, '-'}, {KEY_EQUAL, '='}, {KEY_COMMA, ','}, {KEY_DOT, '.'},
-        // El teclado del Cardputer (tca8418) no tiene KEY_MINUS/KEY_EQUAL: su - y su + son
-        // los del teclado numérico.
-        {KEY_KPMINUS, '-'}, {KEY_KPPLUS, '+'},
-    };
-    for (const auto& entry : kChars) {
-        if (entry.code == code) {
-            return static_cast<uint32_t>(entry.ch);
-        }
-    }
-    return 0;
-}
-
-// Teclado de PC (distribución de EE. UU.): lo que dan los números y signos con Shift, y los
-// signos que map_evdev_char no trae (sólo hacen falta para escribir la contraseña).
-uint32_t map_us_symbol(uint16_t code, bool shift) {
-    static constexpr struct {
-        uint16_t code;
-        char plain;
-        char shifted;
-    } kSymbols[] = {
-        {KEY_1, '1', '!'},         {KEY_2, '2', '@'},          {KEY_3, '3', '#'},
-        {KEY_4, '4', '$'},         {KEY_5, '5', '%'},          {KEY_6, '6', '^'},
-        {KEY_7, '7', '&'},         {KEY_8, '8', '*'},          {KEY_9, '9', '('},
-        {KEY_0, '0', ')'},         {KEY_MINUS, '-', '_'},      {KEY_EQUAL, '=', '+'},
-        {KEY_LEFTBRACE, '[', '{'}, {KEY_RIGHTBRACE, ']', '}'}, {KEY_SEMICOLON, ';', ':'},
-        {KEY_APOSTROPHE, '\'', '"'}, {KEY_GRAVE, '`', '~'},    {KEY_BACKSLASH, '\\', '|'},
-        {KEY_COMMA, ',', '<'},     {KEY_DOT, '.', '>'},        {KEY_SLASH, '/', '?'},
-        {KEY_KPASTERISK, '*', '*'}, {KEY_KPSLASH, '/', '/'},   {KEY_KPDOT, '.', '.'},
-    };
-    for (const auto& entry : kSymbols) {
-        if (entry.code == code) {
-            return static_cast<uint32_t>(shift ? entry.shifted : entry.plain);
-        }
-    }
-    return 0;
-}
-
-// La capa Sym del Cardputer: el teclado manda códigos propios para cada signo, que no son
-// los de un teclado de PC (el 51, la coma de un PC, aquí es «&»). Se leen de su mapa de
-// teclas, que trae el sistema, y si no está, los de la versión que hay ahora.
-constexpr const char* kCardputerKeymap = "/usr/share/keymaps/tca8418_keypad_m5stack_keymap.map";
-
-uint32_t keysym_char(const std::string& name) {
-    static constexpr struct {
-        const char* name;
-        char ch;
-    } kNames[] = {
-        {"exclam", '!'},      {"at", '@'},           {"numbersign", '#'},  {"dollar", '$'},
-        {"percent", '%'},     {"asciicircum", '^'},  {"ampersand", '&'},   {"asterisk", '*'},
-        {"parenleft", '('},   {"parenright", ')'},   {"asciitilde", '~'},  {"grave", '`'},
-        {"underscore", '_'},  {"minus", '-'},        {"plus", '+'},        {"equal", '='},
-        {"bracketleft", '['}, {"bracketright", ']'}, {"braceleft", '{'},   {"braceright", '}'},
-        {"semicolon", ';'},   {"colon", ':'},        {"apostrophe", '\''}, {"quotedbl", '"'},
-        {"less", '<'},        {"greater", '>'},      {"backslash", '\\'},  {"bar", '|'},
-        {"comma", ','},       {"period", '.'},       {"slash", '/'},       {"question", '?'},
-    };
-    for (const auto& entry : kNames) {
-        if (name == entry.name) {
-            return static_cast<uint32_t>(entry.ch);
-        }
-    }
-    return 0;
-}
-
-const std::array<uint32_t, KEY_CNT>& cardputer_symbols() {
-    static const std::array<uint32_t, KEY_CNT> table = [] {
-        std::array<uint32_t, KEY_CNT> t{};
-        bool loaded = false;
-        if (FILE* f = std::fopen(kCardputerKeymap, "r")) {
-            char line[160];
-            while (std::fgets(line, sizeof(line), f)) {
-                unsigned code = 0;
-                char name[48] = {};
-                if (std::sscanf(line, " keycode %u = %47s", &code, name) == 2 && code < KEY_CNT) {
-                    if (const uint32_t ch = keysym_char(name)) {
-                        t[code] = ch;
-                        loaded = true;
-                    }
-                }
-            }
-            std::fclose(f);
-        }
-        if (!loaded) {
-            static constexpr struct {
-                uint16_t code;
-                char ch;
-            } kDefault[] = {
-                {26, '!'}, {27, '@'}, {39, '#'}, {40, '$'},  {41, '%'}, {43, '^'}, {51, '&'},
-                {52, '*'}, {53, '('}, {94, ')'}, {55, '~'},  {69, '`'}, {70, '_'}, {71, '-'},
-                {72, '+'}, {73, '='}, {74, '['}, {75, ']'},  {76, '{'}, {77, '}'}, {79, ';'},
-                {80, ':'}, {81, '\''}, {82, '"'}, {83, '<'}, {85, '>'}, {86, '\\'}, {89, '|'},
-                {90, ','}, {91, '.'}, {92, '/'}, {93, '?'},
-            };
-            for (const auto& entry : kDefault) {
-                t[entry.code] = static_cast<uint32_t>(entry.ch);
-            }
-        }
-        return t;
-    }();
-    return table;
-}
-
+// Los caracteres (letras, números, signos con Shift y la capa Sym del Cardputer) salen de
+// power::key_char (src/model/key_chars), que comparte con zeropowerd; aquí sólo las teclas de
+// navegación de LVGL.
 uint32_t map_evdev_key(uint16_t code, const EvdevKeypad& keypad) {
-    if (keypad.cardputer && code < KEY_CNT) {
-        if (const uint32_t ch = cardputer_symbols()[code]) {
-            return ch;
-        }
-    }
-    if (const uint32_t ch = map_evdev_char(code)) {
-        if (keypad.shift && ch >= 'a' && ch <= 'z') {
-            return ch - 'a' + 'A';
-        }
-        if (!keypad.cardputer && keypad.shift) {
-            if (const uint32_t sym = map_us_symbol(code, true)) {
-                return sym;
-            }
-        }
+    if (const uint32_t ch = power::key_char(code, keypad.shift, keypad.cardputer, power::cardputer_symbols())) {
         return ch;
-    }
-    if (!keypad.cardputer) {
-        if (const uint32_t sym = map_us_symbol(code, keypad.shift)) {
-            return sym;
-        }
     }
     switch (code) {
         case KEY_ESC:

@@ -74,5 +74,7 @@ constexpr const char* kDeskModeUnit = "cz-desk-mode-desktop.service";
 
 DaemonConfig daemon_config_from(const std::map<std::string, std::string>& values);
 std::string daemon_config_text(const DaemonConfig& config);
+// Las opciones como las enseña la lista («on», «300»…), con las mismas claves que power.conf.
+std::map<std::string, std::string> daemon_config_values(const DaemonConfig& config);
 
 } // namespace power

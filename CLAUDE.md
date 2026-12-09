@@ -135,6 +135,27 @@ hub `1d6b`).
 
 ## Estado
 
+- **0.2.0 (9-dic-2026): perfiles de energía, enchufado y con batería.** Lo pidió Bruno («como en
+  los portátiles»; Bluetooth y escritorio HDMI encendidos enchufado y apagados con batería, y
+  una pantalla que pida el sudo cuando haga falta). `src/model/power_profiles` (puro, con
+  pruebas): qué ajustes entran (`profile_keys`: fuera Wi-Fi, Tailscale, `gpu_mem` y las salidas de
+  5 V), los de fábrica, `profiles.conf` (aparte de `power.conf`, que la app reescribe entero),
+  `profile_changes` y `SourceDebouncer` (15 s quieto; `status` del bq27220: Discharging = batería,
+  Charging/Full/Not charging = enchufado). `zeropowerd` mira el enchufe cada 5 s y, con *Auto
+  profiles*, pone el perfil al cambiar, al arrancar y al guardar la app: lo suyo en `power.conf`,
+  lo del sistema con el ayudante por `sudo -n`. Si pide contraseña, `src/daemon/password_prompt`
+  la pide en cuanto la pantalla está encendida: pausa lanzador y app (como el aviso de batería
+  baja), coge los teclados con `EVIOCGRAB` (si no puede, no pide nada: lo tecleado acabaría en la
+  app de debajo al despertarla), pinta `assets/screens/sudo-<perfil>[-wrong].rgb565`
+  (`Tools/generar_pantallas.py`) y los puntos con `FramebufferImage::fill` (la casilla tiene que
+  coincidir en los dos). Estado para la app en `$XDG_RUNTIME_DIR/zeropower-profile`. Las teclas a
+  caracteres pasan a `src/model/key_chars` (lo usan la app y el servicio). Pantalla `Profiles` en
+  el menú (segunda entrada; las tarjetas del menú bajan a 20 px para que quepan cinco). Viene
+  apagado (`auto=0`): a quien actualice no le cambia nada. Probado en `plex`: el servicio con
+  una batería de mentira (`ZEROPOWERD_BATTERY_DIR`) cambia de perfil en los dos sentidos, y la
+  pantalla en el simulador. **Sin probar en el aparato** (no contestaba): el ayudante por sudo,
+  la pantalla de la contraseña y el `status` real del medidor al enchufar.
+
 - **0.1.9 (2-dic-2026): ideas de ZeroOptimize** (sukoshi1507, MIT; código propio). RAM libre
   (`MemAvailable`/`MemTotal`, `power::parse_meminfo`) a la derecha de la línea del interruptor USB
   en *Battery* (textos acortados: en el aparato las letras salen más grandes y se pisaban). Tras

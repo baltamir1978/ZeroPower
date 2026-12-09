@@ -65,6 +65,10 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
 
 # Pantalla que zeropowerd pone antes de apagar por batería baja (Tools/generar_pantallas.py).
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/screens/low-battery.rgb565"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/screens/sudo-plugged.rgb565"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/screens/sudo-plugged-wrong.rgb565"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/screens/sudo-battery.rgb565"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/screens/sudo-battery-wrong.rgb565"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/${APP_NAME}/screens")
 
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
