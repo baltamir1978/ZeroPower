@@ -19,6 +19,7 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
 <p align="center">
   <img src="screenshot/home.png" alt="Menú principal de Power" width="320">
   <img src="screenshot/battery.png" alt="Consumo y batería en directo" width="320">
+  <img src="screenshot/profiles.png" alt="Perfiles enchufado y con batería" width="320">
   <img src="screenshot/hardware.png" alt="Ajustes de hardware" width="320">
   <img src="screenshot/saving.png" alt="Ahorro con la pantalla apagada" width="320">
 </p>
