@@ -158,7 +158,11 @@ hub `1d6b`).
     la marca va en /var/lib y el servicio llama a `sleep-leave` al arrancar (y al pararse, y
     `restore`). Medido en cpzero (10 min, tecla simulada por `event3`): **198 → 165 mA** en reposo
     (−33 mA, ~17 %: de ~8,8 a ~10,6 h con la batería entera) y a los **4 s** de la tecla vuelven Wi-Fi,
-    red y Tailscale. En cpzero queda en 30 min.
+    red y Tailscale. En cpzero queda en 30 min. **Desglose** (otro día, batería más baja, por eso
+    más mA): normal 214 → Deep sleep 179 → + lanzador en pausa 176 → + PipeWire parado 175 mA. Con
+    el software casi parado (interrupciones del temporizador de 216 a 45/s) sólo bajan 4 mA: los
+    ~175 mA restantes son el hardware en reposo (CM0 y su RAM, reguladores, panel, códec, teclado,
+    IMU, medidor). Con la batería más baja, el mismo consumo en vatios son más mA.
   - **SD card writes** (`sd_writes`, Services): `commit=60` en la raíz (`/etc/fstab` con awk sólo en
     la línea de «/», `daemon-reload` y `remount`). Probado en cpzero ida y vuelta (`findmnt --verify`
     sin avisos). En cpzero quedan puestos este y *Logs in RAM*.
