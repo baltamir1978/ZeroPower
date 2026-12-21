@@ -150,6 +150,12 @@ hub `1d6b`).
   - **Batería baja sin permiso para apagar**: si fallan `systemctl poweroff` y `sudo -n`, se quita
     el aviso y se despierta lo pausado (antes se quedaba todo congelado); lo vuelve a intentar al
     minuto.
+  - **Pendiente: probarla en `cpzero` antes de la release y la tienda** (el aparato no contestaba
+    el 21-dic-2026). Commit y push hechos; `.deb` en `~/Documentos/Software/ZeroPower-0.2.3.deb`.
+    Qué probar: que con una sesión ssh abierta no entra en Deep sleep y sin ella sí; que con un
+    vídeo de ZeroGallery 0.8.1 no se apaga la pantalla y en pausa sí. Y de paso, si tras reiniciar
+    se aplica el tope de CPU de `/etc/tmpfiles.d/zeropower-cpumax.conf` (sospecha de la revisión:
+    tmpfiles corre antes de que exista cpufreq).
 - **0.2.2 (9-dic-2026): CPU governor, Deep sleep, interfaz nueva y más.** Release v0.2.2 y **enviada a la tienda: [#1454](https://github.com/CardputerZero/packages/pull/1454)**. Bruno pidió repasar la app para
   ahorrar más. Medido en cpzero (pantalla apagada, con batería, interruptor USB en Slave): **~192 mA
   en reposo**; el governor no cambia nada en reposo (ondemand, conservative, schedutil y powersave
