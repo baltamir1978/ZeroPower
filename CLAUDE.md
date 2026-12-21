@@ -150,12 +150,16 @@ hub `1d6b`).
   - **Batería baja sin permiso para apagar**: si fallan `systemctl poweroff` y `sudo -n`, se quita
     el aviso y se despierta lo pausado (antes se quedaba todo congelado); lo vuelve a intentar al
     minuto.
-  - **Pendiente: probarla en `cpzero` antes de la release y la tienda** (el aparato no contestaba
-    el 21-dic-2026). Commit y push hechos; `.deb` en `~/Documentos/Software/ZeroPower-0.2.3.deb`.
-    Qué probar: que con una sesión ssh abierta no entra en Deep sleep y sin ella sí; que con un
-    vídeo de ZeroGallery 0.8.1 no se apaga la pantalla y en pausa sí. Y de paso, si tras reiniciar
-    se aplica el tope de CPU de `/etc/tmpfiles.d/zeropower-cpumax.conf` (sospecha de la revisión:
-    tmpfiles corre antes de que exista cpufreq).
+  - **Probada en `cpzero` el 21-dic-2026** (instalada): con Deep sleep a 10 min, sin sesión
+    remota se durmió a los 10 min (≈175 mA) y despertó con una tecla; con una sesión ssh abierta
+    700 s no se durmió («held off (remote session)»). Con la galería abierta y el fichero de
+    aviso, la pantalla siguió encendida 115 s (tiempo de pantalla, 60 s) y al quitarlo se apagó.
+    El tope de CPU **sí** se aplica al arrancar (800 MHz puesto y leído): la sospecha de la
+    revisión no era cierta. Lo de batería baja sin permiso, sin probar (no se puede provocar).
+    Ojo al probar: **`deep_sleep` sólo admite 0, 10, 20, 30 o 60**; otro valor lo deja apagado. Y
+    un proceso lanzado desde ssh con `nohup` sigue dentro de la sesión (cuenta como sesión
+    remota): para pruebas sin sesión, `systemd-run --user`. Una sesión de menos de 20 s puede no
+    verse (se mira cada 20 s). Sin app abierta, quien apaga la pantalla es el lanzador, no ZeroPower.
 - **0.2.2 (9-dic-2026): CPU governor, Deep sleep, interfaz nueva y más.** Release v0.2.2 y **enviada a la tienda: [#1454](https://github.com/CardputerZero/packages/pull/1454)**. Bruno pidió repasar la app para
   ahorrar más. Medido en cpzero (pantalla apagada, con batería, interruptor USB en Slave): **~192 mA
   en reposo**; el governor no cambia nada en reposo (ondemand, conservative, schedutil y powersave
