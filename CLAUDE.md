@@ -135,7 +135,7 @@ hub `1d6b`).
 
 ## Estado
 
-- **0.2.3 (21-dic-2026): de la revisión general del código.**
+- **0.2.3 (21-dic-2026): de la revisión general del código.** Release v0.2.3 y **enviada a la tienda: [#1847](https://github.com/CardputerZero/packages/pull/1847)**.
   - **Deep sleep no corta la red a quien la usa**: `network_use()` en zeropowerd (cada 20 s, sólo
     con Deep sleep activado) mira sesiones remotas de logind (`/run/systemd/sessions/*` con
     `REMOTE=1` y sin `STATE=closing`: ssh, rsync, scp), `clients=` del estado de ZeroRemote y el
