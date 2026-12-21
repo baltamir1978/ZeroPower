@@ -182,6 +182,37 @@ int irq_number(const std::string& text, const std::string& name);
 // La suma de «12,0,3,4» (per_cpu_count); -1 si no hay ningún número.
 long long sum_counts(const std::string& text);
 
+// --- ¿Se está usando el aparato por la red? (para no dormir el Wi-Fi debajo de alguien) ---
+
+// Un fichero de /run/systemd/sessions (`text`): ¿es una sesión remota viva (ssh, también la de
+// un rsync o un scp)? Las que se están cerrando no cuentan.
+bool remote_session(const std::string& text);
+// Bytes recibidos + enviados por `iface` según /proc/net/dev (`text`); -1 si no está.
+long long interface_bytes(const std::string& text, const std::string& iface);
+// `clients=` del fichero de estado de ZeroRemote (cuántos miran la pantalla); 0 si no hay.
+int zeroremote_viewers(const std::string& text);
+
+/**
+ * Tráfico de red entre dos lecturas: «hay actividad» si la media pasa de `min_bytes_per_s`.
+ * El goteo de Tailscale y del Wi-Fi en reposo son unos cientos de bytes por segundo; una copia de
+ * archivos, una descarga o música a la tele, decenas de KB. La primera lectura no dice nada.
+ */
+class NetworkActivity {
+public:
+    explicit NetworkActivity(double min_bytes_per_s = 8 * 1024.0) : min_rate_(min_bytes_per_s) {}
+    bool update(double now_s, long long bytes);
+
+private:
+    double min_rate_;
+    double last_s_ = 0.0;
+    long long last_bytes_ = -1;
+};
+
+// El PID de `$XDG_RUNTIME_DIR/zeropower-keep-screen` (`text`), o -1. Una app que enseña algo que
+// se mira sin tocar (un vídeo) escribe ahí su PID y lo borra al acabar: mientras el fichero
+// exista y ese proceso viva, zeropowerd no apaga la pantalla por tiempo.
+int keep_screen_pid(const std::string& text);
+
 /**
  * La memoria según `/proc/meminfo` (`text`), en MB. `available` es `MemAvailable`: lo que las
  * apps pueden usar sin tirar de la swap, que es lo que liberan el escritorio HDMI, el

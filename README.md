@@ -4,7 +4,7 @@
 
 <p align="center"><b>Ahorro de batería y ajustes de energía para el M5Stack Cardputer Zero</b><br>En el lanzador del aparato se llama <b>Power</b>.</p>
 
-<p align="center"><img alt="versión: 0.2.2" src="https://img.shields.io/badge/versi%C3%B3n-0.2.2-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
+<p align="center"><img alt="versión: 0.2.3" src="https://img.shields.io/badge/versi%C3%B3n-0.2.3-2E7D32"> <img alt="Cardputer Zero: Debian 13" src="https://img.shields.io/badge/Cardputer%20Zero-Debian%2013-E4002B?logo=debian&logoColor=white"> <img alt="LVGL: 9.5" src="https://img.shields.io/badge/LVGL-9.5-1F6FEB"> <img alt="tienda: CardputerZero" src="https://img.shields.io/badge/tienda-CardputerZero-555555"></p>
 
 Ahorro de batería y ajustes de energía para el [M5Stack Cardputer Zero](https://docs.m5stack.com/)
 (Raspberry Pi CM0, 512 MB, pantalla de 320×170, Debian 13). En el lanzador se llama **Power**.
@@ -118,6 +118,10 @@ cuánto consume el aparato y **deshacerlo** todo igual de fácil.
     segundos en reconectar). No cambia los ajustes de Wi-Fi y Tailscale: sólo los para mientras
     duerme, y si se reinicia dormido, al arrancar los vuelve a encender. Mientras duerme no hay
     acceso remoto. De fábrica, *Off*.
+    Desde la 0.2.3 no se duerme mientras alguien usa el aparato por la red: una sesión de `ssh`
+    (o un `rsync`/`scp`), alguien mirando la pantalla con ZeroRemote o tráfico de verdad por el
+    Wi-Fi (más de unos 8 KB/s); la cuenta empieza de nuevo cuando deja de usarse. Ojo: una sesión
+    de `ssh` olvidada abierta no le deja dormir.
   - **Screen timeout**: si la pantalla sigue encendida tras 1, 2, 5 (por defecto) o 10 minutos
     sin tocar una tecla, la apaga el propio servicio; la siguiente tecla la enciende. Es la red
     de seguridad para cuando el lanzador no la apaga (también dentro de las apps: si ves vídeos

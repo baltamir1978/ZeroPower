@@ -404,6 +404,42 @@ bool hdmi_connected() {
     return connected;
 }
 
+// ¿Hay alguien usando el aparato por la red? Una sesión remota (ssh, y con ella rsync o scp),
+// alguien mirando la pantalla con ZeroRemote o tráfico de verdad por el Wi-Fi. Dice por qué, para
+// el registro, o "" si no.
+std::string network_use(power::NetworkActivity& traffic, double now) {
+    std::string why;
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator("/run/systemd/sessions", ec)) {
+        const std::string name = entry.path().filename().string();
+        if (name.find('.') == std::string::npos && power::remote_session(platform::read_text_file(entry.path().string()))) {
+            why = "remote session";
+            break;
+        }
+    }
+    const char* run = std::getenv("XDG_RUNTIME_DIR");
+    if (why.empty() && run && *run &&
+        power::zeroremote_viewers(platform::read_text_file(std::string(run) + "/zeroremote/status")) > 0) {
+        why = "someone watching with ZeroRemote";
+    }
+    // El tráfico se mide siempre, para que la media sea la del último intervalo.
+    const bool busy = traffic.update(now, power::interface_bytes(platform::read_text_file("/proc/net/dev"), "wlan0"));
+    if (why.empty() && busy) {
+        why = "network traffic";
+    }
+    return why;
+}
+
+// ¿Pide alguna app que no se apague la pantalla? (ver power::keep_screen_pid)
+bool keep_screen_requested() {
+    const char* run = std::getenv("XDG_RUNTIME_DIR");
+    if (!run || !*run) {
+        return false;
+    }
+    const int pid = power::keep_screen_pid(platform::read_text_file(std::string(run) + "/zeropower-keep-screen"));
+    return pid > 0 && ::kill(pid, 0) == 0;
+}
+
 bool desk_mode_installed() {
     std::error_code ec;
     return fs::exists(power::kDeskModeDir, ec);
@@ -446,6 +482,11 @@ int main() {
     long long profiles_mtime = -1;
     power::SourceDebouncer source(15);
     power::DeepSleep deep_sleep;
+    power::NetworkActivity traffic;
+    std::string net_use;      // por qué no se duerme ("" = nadie usa la red)
+    bool net_use_noted = false;
+    bool keep_screen = false; // una app pide que no se apague la pantalla
+    double next_keep = 0;
     // Si se apagó o reinició dormido, el Wi-Fi seguiría apagado (NetworkManager lo recuerda).
     {
         std::error_code ec;
@@ -626,7 +667,14 @@ int main() {
         // Tiempo de pantalla: antes que el reposo, para que el lanzador se pause en cuanto
         // la apagamos y que, al despertar, el brillo ya esté de vuelta.
         int brightness = platform::read_brightness(backlight_dir);
-        switch (screen.update(now_s(), brightness, key, config.screen_timeout_s)) {
+        // Un vídeo se mira sin tocar: mientras la app lo pida, cuenta como si hubiera teclas
+        // (sólo con la pantalla encendida: apagada, no la enciende).
+        if (t >= next_keep) {
+            next_keep = t + 5;
+            keep_screen = config.screen_timeout_s > 0 && brightness > 0 && keep_screen_requested();
+        }
+        switch (screen.update(now_s(), brightness, key || (keep_screen && brightness > 0 && !screen.forced_off()),
+                              config.screen_timeout_s)) {
             case power::ScreenTimeout::Action::TurnOff:
                 if (platform::write_brightness(backlight_dir, 0)) {
                     say("screen on with no keys for %s s: turning it off",
@@ -684,8 +732,17 @@ int main() {
         }
 
         // Sueño profundo: con la fuente ya decidida (15 s quieta), para no dormir por un cable flojo.
+        // Si alguien lo está usando por la red, no se duerme (y la cuenta empieza de nuevo cuando
+        // deja de usarlo). Ya dormido no hay red que usar: eso no lo despierta.
+        const bool net_busy = !net_use.empty() && !deep_sleep.asleep();
+        if (net_busy && !net_use_noted && config.deep_sleep_min > 0 && brightness == 0) {
+            say("deep sleep: held off (%s)", net_use);
+            net_use_noted = true;
+        } else if (!net_busy) {
+            net_use_noted = false;
+        }
         switch (deep_sleep.update(t, brightness == 0, key, source.stable() == power::PowerSource::Battery,
-                                  app_open, config.deep_sleep_min)) {
+                                  app_open || net_busy, config.deep_sleep_min)) {
             case power::DeepSleep::Action::Enter:
                 if (helper_command("sleep-enter") == power::SudoOutcome::Ok) {
                     say("deep sleep: %s min idle on battery, Wi-Fi and Tailscale off",
@@ -782,6 +839,7 @@ int main() {
                     platform::run_process({"systemctl", "--user", "stop", power::kDeskModeUnit});
                 }
             }
+            net_use = config.deep_sleep_min > 0 ? network_use(traffic, t) : "";
             const auto b = platform::read_battery_brief(battery_dir);
             if (b.present && low.update(b.discharging(), b.capacity, config.low_battery_percent)) {
                 say("battery at %s %%: warning on screen, powering off in 10 s", std::to_string(b.capacity));
@@ -827,8 +885,21 @@ int main() {
                     // Desde un servicio (fuera de la sesión) polkit puede no dejarlo: entonces
                     // con el sudo sin contraseña del usuario del aparato. El lanzador sigue en
                     // pausa: al apagar, systemd lo despierta para terminarlo.
-                    if (platform::run_process({"systemctl", "poweroff", "--check-inhibitors=no"}).exit_code != 0) {
-                        platform::run_process({"sudo", "-n", "systemctl", "poweroff", "--check-inhibitors=no"});
+                    if (platform::run_process({"systemctl", "poweroff", "--check-inhibitors=no"}).exit_code != 0 &&
+                        platform::run_process({"sudo", "-n", "systemctl", "poweroff", "--check-inhibitors=no"})
+                                .exit_code != 0) {
+                        // Ni lo uno ni lo otro (sudo con contraseña y sin la regla de polkit): antes
+                        // el aparato se quedaba con el aviso puesto y todo en pausa hasta agotarse.
+                        say("cannot power off (no permission): leaving everything as it was%s");
+                        powering_off = false;
+                        warning.restore();
+                        if (before == 0) {
+                            platform::write_brightness(backlight_dir, 0);
+                        }
+                        for (pid_t pid : frozen) {
+                            ::kill(pid, SIGCONT);
+                        }
+                        low = power::LowBatteryGuard(3);
                     }
                 }
             }

@@ -269,6 +269,107 @@ long long sum_counts(const std::string& text) {
     return sum;
 }
 
+namespace {
+
+// El valor de la línea «KEY=valor» de `text`, o "".
+std::string line_value(const std::string& text, const std::string& key) {
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find('\n', start);
+        if (end == std::string::npos) {
+            end = text.size();
+        }
+        if (text.compare(start, key.size(), key) == 0 && start + key.size() < end && text[start + key.size()] == '=') {
+            std::string value = text.substr(start + key.size() + 1, end - start - key.size() - 1);
+            while (!value.empty() && (value.back() == '\r' || value.back() == ' ')) {
+                value.pop_back();
+            }
+            return value;
+        }
+        start = end + 1;
+    }
+    return "";
+}
+
+} // namespace
+
+bool remote_session(const std::string& text) {
+    return line_value(text, "REMOTE") == "1" && line_value(text, "STATE") != "closing";
+}
+
+long long interface_bytes(const std::string& text, const std::string& iface) {
+    // «  wlan0: 123456 789 0 0 0 0 0 0  654321 …»: tras el nombre, 8 columnas de recepción (la
+    // primera, bytes) y 8 de envío (la primera, bytes).
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find('\n', start);
+        if (end == std::string::npos) {
+            end = text.size();
+        }
+        const std::string line = text.substr(start, end - start);
+        start = end + 1;
+        const size_t colon = line.find(':');
+        if (colon == std::string::npos) {
+            continue;
+        }
+        const size_t name_start = line.find_first_not_of(' ');
+        if (name_start == std::string::npos || line.substr(name_start, colon - name_start) != iface) {
+            continue;
+        }
+        long long fields[9] = {};
+        int count = 0;
+        size_t i = colon + 1;
+        while (i < line.size() && count < 9) {
+            while (i < line.size() && line[i] == ' ') {
+                ++i;
+            }
+            size_t j = i;
+            while (j < line.size() && line[j] >= '0' && line[j] <= '9') {
+                ++j;
+            }
+            if (j == i) {
+                break;
+            }
+            fields[count++] = std::stoll(line.substr(i, j - i));
+            i = j;
+        }
+        return count == 9 ? fields[0] + fields[8] : -1;
+    }
+    return -1;
+}
+
+int zeroremote_viewers(const std::string& text) {
+    const std::string value = line_value(text, "clients");
+    return value.empty() || value[0] < '0' || value[0] > '9' ? 0 : std::atoi(value.c_str());
+}
+
+bool NetworkActivity::update(double now_s, long long bytes) {
+    const long long before = last_bytes_;
+    const double elapsed = now_s - last_s_;
+    last_bytes_ = bytes;
+    last_s_ = now_s;
+    if (before < 0 || bytes < before || elapsed <= 0) {
+        return false; // primera lectura, o la interfaz se ha reiniciado
+    }
+    return static_cast<double>(bytes - before) / elapsed >= min_rate_;
+}
+
+int keep_screen_pid(const std::string& text) {
+    size_t i = 0;
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\n')) {
+        ++i;
+    }
+    size_t j = i;
+    while (j < text.size() && text[j] >= '0' && text[j] <= '9') {
+        ++j;
+    }
+    if (j == i || j - i > 9) {
+        return -1;
+    }
+    const int pid = std::atoi(text.substr(i, j - i).c_str());
+    return pid > 1 ? pid : -1;
+}
+
 MemInfo parse_meminfo(const std::string& text) {
     MemInfo info;
     auto field = [&](const char* key) -> long {

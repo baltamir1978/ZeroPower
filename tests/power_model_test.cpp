@@ -413,6 +413,40 @@ void test_key_chars() {
     CHECK(power::key_char(KEY_ESC, false, false, table) == 0);
 }
 
+void test_network_use() {
+    // Sesiones de logind: la de ssh cuenta; la local y la que se cierra, no.
+    CHECK(power::remote_session("UID=1000\nUSER=bruno\nACTIVE=1\nSTATE=active\nREMOTE=1\nREMOTE_HOST=100.1.2.3\n"));
+    CHECK(!power::remote_session("UID=1000\nSTATE=closing\nREMOTE=1\n"));
+    CHECK(!power::remote_session("UID=1000\nSTATE=active\nREMOTE=0\n"));
+    CHECK(!power::remote_session(""));
+    const std::string dev =
+        "Inter-|   Receive                                                |  Transmit\n"
+        " face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n"
+        "    lo:    1000      10    0    0    0     0          0         0     1000      10    0    0    0     0       0          0\n"
+        " wlan0: 5000000    4000    0    3    0     0          0        12   700000    3000    0    0    0     0       0          0\n";
+    CHECK(power::interface_bytes(dev, "wlan0") == 5700000);
+    CHECK(power::interface_bytes(dev, "lo") == 2000);
+    CHECK(power::interface_bytes(dev, "eth0") == -1);
+    CHECK(power::zeroremote_viewers("listening=1\nurl=http://x/\nclients=2\nlast_client=100.1.2.3\n") == 2);
+    CHECK(power::zeroremote_viewers("listening=1\nclients=0\n") == 0);
+    CHECK(power::zeroremote_viewers("") == 0);
+    // Tráfico: 8 KB/s o más es que alguien lo usa; el goteo en reposo, no.
+    power::NetworkActivity net;
+    CHECK(!net.update(0, 1000000));            // la primera lectura no dice nada
+    CHECK(!net.update(20, 1000000 + 20000));   // 1 KB/s
+    CHECK(net.update(40, 1020000 + 400000));   // 20 KB/s
+    CHECK(!net.update(60, 1420000 + 100));
+    CHECK(!net.update(80, 500));               // el contador volvió a cero (Wi-Fi apagado y encendido)
+    CHECK(!net.update(100, -1));               // sin interfaz
+    CHECK(!net.update(120, 999999999));
+    // El fichero de «no apagues la pantalla».
+    CHECK(power::keep_screen_pid("1234\n") == 1234);
+    CHECK(power::keep_screen_pid("") == -1);
+    CHECK(power::keep_screen_pid("abc") == -1);
+    CHECK(power::keep_screen_pid("1") == -1);
+    CHECK(power::keep_screen_pid("99999999999999") == -1);
+}
+
 int main() {
     test_catalog();
     test_key_values_and_daemon_config();
@@ -430,6 +464,7 @@ int main() {
     test_power_source();
     test_profiles();
     test_key_chars();
+    test_network_use();
     if (failures == 0) {
         std::printf("power_model_test: todo bien\n");
     }

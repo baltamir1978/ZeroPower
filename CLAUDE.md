@@ -135,6 +135,21 @@ hub `1d6b`).
 
 ## Estado
 
+- **0.2.3 (21-dic-2026): de la revisión general del código.**
+  - **Deep sleep no corta la red a quien la usa**: `network_use()` en zeropowerd (cada 20 s, sólo
+    con Deep sleep activado) mira sesiones remotas de logind (`/run/systemd/sessions/*` con
+    `REMOTE=1` y sin `STATE=closing`: ssh, rsync, scp), `clients=` del estado de ZeroRemote y el
+    tráfico de `wlan0` (`power::NetworkActivity`, ≥ 8 KB/s de media). Cuenta como «app abierta»:
+    no deja contar. Sólo impide **entrar**; ya dormido no lo despierta (una sesión colgada lo
+    tendría despertándose). Una sesión ssh olvidada no le deja dormir: sale en el registro
+    («deep sleep: held off (remote session)»).
+  - **«No apagues la pantalla»**: una app escribe su PID en
+    `$XDG_RUNTIME_DIR/zeropower-keep-screen` y mientras el fichero exista y el proceso viva, el
+    tiempo de pantalla no cuenta (`power::keep_screen_pid`, mirado cada 5 s). Lo usa ZeroGallery
+    ≥ 0.8.1 mientras corre un vídeo. Con la pantalla ya apagada no la enciende.
+  - **Batería baja sin permiso para apagar**: si fallan `systemctl poweroff` y `sudo -n`, se quita
+    el aviso y se despierta lo pausado (antes se quedaba todo congelado); lo vuelve a intentar al
+    minuto.
 - **0.2.2 (9-dic-2026): CPU governor, Deep sleep, interfaz nueva y más.** Release v0.2.2 y **enviada a la tienda: [#1454](https://github.com/CardputerZero/packages/pull/1454)**. Bruno pidió repasar la app para
   ahorrar más. Medido en cpzero (pantalla apagada, con batería, interruptor USB en Slave): **~192 mA
   en reposo**; el governor no cambia nada en reposo (ondemand, conservative, schedutil y powersave
